@@ -75,6 +75,10 @@ input,select,textarea{font:inherit;color:inherit}
 .tile .badge{position:absolute;top:-4px;left:calc(50% - 40px);width:24px;height:24px;border-radius:50%;background:var(--card2);color:var(--text);display:grid;place-items:center;box-shadow:0 1px 4px rgba(0,0,0,.25);z-index:1}
 @media (min-width:640px){.tile .badge{left:calc(50% - 46px)}}
 .tile .badge svg{width:13px;height:13px;stroke-width:2.4}
+.tile.placeholder{opacity:.25}
+.tile.ghost{position:fixed;z-index:200;pointer-events:none;margin:0;transition:none}
+.tile.ghost .ico{animation:none!important;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.editing .tile:not(.add){user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .editing .tile:not(.add) .ico{animation:jiggle .28s ease-in-out infinite alternate}
 .editing .tile:nth-child(2n) .ico{animation-delay:-.14s}
 @keyframes jiggle{from{transform:rotate(-2.2deg)}to{transform:rotate(2.2deg)}}
@@ -222,7 +226,7 @@ select.inp{appearance:none;-webkit-appearance:none}
 <div id="app"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.3.1';
+const APP_VERSION = '0.4.0';
 const KDF_ITER = 600000;
 
 /* ---------- helpers ---------- */
@@ -480,7 +484,7 @@ function iconEl(ic, name, size) {
   return h('span', { class: cls + ' letter', style: '--c:' + COLORS[hsh % COLORS.length] }, (n[0] || '?').toUpperCase());
 }
 function tile({ ic, name, sub, onOpen, onEdit }) {
-  return h('button', { class: 'tile', onclick: () => (S.edit && onEdit ? onEdit() : onOpen()) },
+  return h('button', { class: 'tile', onclick: () => { if (Date.now() - (S.dragEnd || 0) < 250) return; (S.edit && onEdit ? onEdit() : onOpen()); } },
     S.edit && onEdit ? h('span', { class: 'badge' }, icon('edit')) : null,
     iconEl(ic, name), h('div', { class: 'name' }, name), sub ? h('div', { class: 'sub' }, sub) : null);
 }
@@ -677,7 +681,7 @@ function render() {
       h('button', { class: 'ib', title: 'Меню', onclick: openMenu }, icon('more'))));
   app.append(nav);
   if (lvl < 4) app.append(h('div', { class: 'head' }, h('h1', { class: 'large' }, title), crumb ? h('div', { class: 'crumb' }, crumb) : null));
-  if (S.edit) app.append(h('div', { class: 'hint' }, 'Натисни на іконку, щоб змінити назву, значок чи порядок.'));
+  if (S.edit) app.append(h('div', { class: 'hint' }, 'Натисни на іконку, щоб змінити назву чи значок. Перетягни, щоб переставити.'));
   onScroll();
 
   if (lvl === 0) viewSpaces(app);
@@ -695,13 +699,13 @@ function viewSpaces(app) {
   const g = h('div', { class: 'grid' + (S.edit ? ' editing' : '') });
   for (const s of v.spaces) g.append(tile({ ic: s.icon, name: s.name, onOpen: () => go([s.id]), onEdit: () => editNode('space', s) }));
   g.append(addTile('Простір', () => editNode('space', null)));
-  app.append(g);
+  app.append(g); enableSort(g, v.spaces, v);
 }
 function viewRubrics(app, sp) {
   const g = h('div', { class: 'grid' + (S.edit ? ' editing' : '') });
   for (const r of sp.rubrics) g.append(tile({ ic: r.icon, name: r.name, sub: r.services.length ? String(r.services.length) : '', onOpen: () => go([sp.id, r.id]), onEdit: () => editNode('rubric', r, sp) }));
   g.append(addTile('Рубрика', () => editNode('rubric', null, sp)));
-  app.append(g);
+  app.append(g); enableSort(g, sp.rubrics, sp);
   if (!sp.rubrics.length) app.append(h('div', { class: 'empty' }, 'Додай першу рубрику, наприклад «Пошти» чи «Банки».'));
 }
 function viewServices(app, sp, rb) {
@@ -711,23 +715,25 @@ function viewServices(app, sp, rb) {
     g.append(tile({ ic: s.icon, name: s.name, sub: n > 1 ? n + ' ' + plural(n, 'акаунт', 'акаунти', 'акаунтів') : '', onOpen: () => openService(sp, rb, s), onEdit: () => editNode('service', s, sp, rb) }));
   }
   g.append(addTile('Сервіс', () => editNode('service', null, sp, rb)));
-  app.append(g);
+  app.append(g); enableSort(g, rb.services, rb);
   if (!rb.services.length) app.append(h('div', { class: 'empty' }, 'Додай сервіс, наприклад «Google» чи «Монобанк».'));
 }
 function viewAccounts(app, sp, rb, sv) {
   if (sv.url) app.append(h('div', { class: 'actions', style: 'justify-content:flex-start;margin-top:-6px' }, h('button', { class: 'btn tinted small', onclick: () => openUrl(sv.url) }, icon('open'), 'Відкрити сайт')));
   const g = h('div', { class: 'grid' + (S.edit ? ' editing' : '') });
-  for (const a of sv.accounts) g.append(tile({ ic: sv.icon, name: accLabel(sv, a), sub: accHint(a), onOpen: () => go([sp.id, rb.id, sv.id, a.id]) }));
+  for (const a of sv.accounts) g.append(tile({ ic: a.icon || sv.icon, name: accLabel(sv, a), sub: accHint(a), onOpen: () => go([sp.id, rb.id, sv.id, a.id]), onEdit: () => editAccount(sv, a) }));
   g.append(addTile('Акаунт', () => addAccount(sp, rb, sv)));
-  app.append(g);
+  app.append(g); enableSort(g, sv.accounts, sv);
   if (S.edit) app.append(h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: () => editNode('service', sv, sp, rb) }, icon('edit'), 'Змінити сервіс')));
 }
 function viewAccount(app, sp, rb, sv, ac) {
   const host = sv.url ? sv.url.replace(/^https?:\/\//, '').replace(/\/$/, '') : '';
-  app.append(h('div', { class: 'acc-head' }, iconEl(sv.icon, sv.name, 'lg'),
+  app.append(h('div', { class: 'acc-head' }, iconEl(ac.icon || sv.icon, sv.name, 'lg'),
     h('div', { class: 't' }, sv.name),
     sv.accounts.length > 1 || ac.label ? h('div', { class: 's2' }, accLabel(sv, ac)) : null,
-    sv.url ? h('div', { class: 'actions', style: 'margin:10px 0 0' }, h('button', { class: 'btn tinted small', onclick: () => openUrl(sv.url) }, icon('open'), host)) : null));
+    h('div', { class: 'actions', style: 'margin:10px 0 0' },
+      sv.url ? h('button', { class: 'btn tinted small', onclick: () => openUrl(sv.url) }, icon('open'), host) : null,
+      ac.fields.some(f => f.value) ? h('button', { class: 'btn tinted small', onclick: () => copyAll(sv, ac) }, icon('copy'), 'Скопіювати все') : null)));
   if (!ac.fields.length) {
     app.append(h('div', { class: 'empty' }, 'Тут ще немає даних.'), h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: () => editAccount(sv, ac) }, icon('plus'), 'Додати поля')));
   } else {
@@ -735,6 +741,10 @@ function viewAccount(app, sp, rb, sv, ac) {
   }
   app.append(h('div', { class: 'actions' },
     h('button', { class: 'btn ghost', onclick: () => addAccount(sp, rb, sv) }, icon('plus'), 'Ще один акаунт ' + sv.name)));
+}
+function copyAll(sv, ac) {
+  const lines = ac.fields.filter(f => f.value).map(f => (f.name || 'Поле') + ': ' + f.value);
+  copyText(lines.join('\n'), 'усі дані (' + lines.length + ')');
 }
 function fieldRow(f) {
   const secret = f.kind === 'secret'; let shown = false;
@@ -755,11 +765,50 @@ function fieldRow(f) {
     eye, extra, has ? h('button', { class: 'ib', title: 'Копіювати', onclick: () => copyText(f.value, f.name) }, icon('copy')) : null);
 }
 
+/* ---------- drag to reorder (edit mode), like iOS home screen ---------- */
+function enableSort(grid, list, parent) {
+  if (!S.edit || list.length < 2) return;
+  const tiles = [...grid.querySelectorAll('.tile:not(.add)')];
+  const addT = grid.querySelector('.tile.add');
+  tiles.forEach((t, from) => {
+    t.style.touchAction = 'none';
+    t.addEventListener('pointerdown', e => {
+      if (e.button) return;
+      const sx = e.clientX, sy = e.clientY, slots = tiles.map(x => x.getBoundingClientRect());
+      let dragging = false, ghost = null, to = from;
+      const order = () => { const arr = tiles.filter(x => x !== t); arr.splice(to, 0, t); arr.forEach(x => grid.insertBefore(x, addT)); };
+      const move = ev => {
+        const dx = ev.clientX - sx, dy = ev.clientY - sy;
+        if (!dragging) {
+          if (Math.hypot(dx, dy) < 8) return;
+          dragging = true;
+          const r = slots[from]; ghost = t.cloneNode(true); ghost.classList.add('ghost');
+          Object.assign(ghost.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px' });
+          document.body.append(ghost); t.classList.add('placeholder');
+        }
+        ev.preventDefault();
+        ghost.style.transform = `translate(${dx}px,${dy}px) scale(1.08)`;
+        let best = to, bd = Infinity;
+        slots.forEach((r, j) => { const d = Math.hypot(ev.clientX - (r.left + r.width / 2), ev.clientY - (r.top + r.height / 2)); if (d < bd) { bd = d; best = j; } });
+        if (best !== to) { to = best; order(); }
+      };
+      const up = async () => {
+        removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+        if (!dragging) return;
+        S.dragEnd = Date.now(); ghost.remove(); t.classList.remove('placeholder');
+        if (to !== from) { const [x] = list.splice(from, 1); list.splice(to, 0, x); stamp(parent); await save(); }
+        render();
+      };
+      addEventListener('pointermove', move, { passive: false }); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    });
+  });
+}
+
 /* ---------- editors ---------- */
-function iconPicker(state, nameInp, urlInp) {
+function iconPicker(state, nameInp, urlInp, opts = {}) {
   let color = (state.icon && state.icon.c) || '#007aff';
   const prev = h('span');
-  const paint = () => prev.replaceChildren(iconEl(state.icon, nameInp.value || '?', 'lg'));
+  const paint = () => prev.replaceChildren(iconEl(state.icon || opts.fallback, nameInp.value || '?', 'lg'));
   nameInp.addEventListener('input', () => { if (!state.icon || state.icon.t === 'letter') paint(); });
   const setIcon = ic => { state.icon = ic; state.touched = true; paint(); paintAll(); };
   const colors = h('div', { class: 'colors' });
@@ -802,7 +851,7 @@ function iconPicker(state, nameInp, urlInp) {
     h('label', { class: 'lbl' }, 'Іконка'),
     h('div', { class: 'pick-top' }, prev, h('div', { class: 'chips' }, logoBtn,
       h('button', { class: 'chip', onclick: () => file.click() }, 'Фото'), pasteBtn,
-      h('button', { class: 'chip', onclick: () => setIcon(null) }, 'Буква')), file),
+      h('button', { class: 'chip', onclick: () => setIcon(null) }, opts.reset || 'Буква')), file),
     colors, glyphs);
   return root;
 }
@@ -817,6 +866,10 @@ function editNode(type, node, sp, rb) {
   if (type === 'service' && !isNew) {
     moveSel = h('select', { class: 'inp' });
     for (const s of S.vault.spaces) for (const r of s.rubrics) moveSel.append(h('option', { value: s.id + '|' + r.id, selected: r.id === rb.id }, s.name + ' › ' + r.name));
+  }
+  if (type === 'rubric' && !isNew && S.vault.spaces.length > 1) {
+    moveSel = h('select', { class: 'inp' });
+    for (const s of S.vault.spaces) moveSel.append(h('option', { value: s.id, selected: s.id === sp.id }, s.name));
   }
   const list = type === 'space' ? S.vault.spaces : type === 'rubric' ? sp.rubrics : rb.services;
   const parentOf = () => (type === 'space' ? S.vault : type === 'rubric' ? sp : rb);
@@ -845,6 +898,11 @@ function editNode(type, node, sp, rb) {
       }
     } else {
       node.name = nm; node.icon = ic; stamp(node);
+      if (type === 'rubric' && moveSel && moveSel.value !== sp.id) {
+        const tsp = S.vault.spaces.find(x => x.id === moveSel.value);
+        sp.rubrics.splice(sp.rubrics.indexOf(node), 1); tsp.rubrics.push(node); tomb(sp.id, node.id); stamp(sp, tsp, node);
+        await save(); closeModal(); go([tsp.id], true); toast('Переміщено в «' + tsp.name + '»'); return;
+      }
       if (type === 'service') {
         node.url = normUrl(url.value);
         const [ns, nr] = moveSel.value.split('|');
@@ -870,7 +928,7 @@ function editNode(type, node, sp, rb) {
     h('label', { class: 'lbl' }, 'Назва'), name,
     url ? [h('label', { class: 'lbl' }, 'Сайт'), url] : null,
     iconPicker(state, name, url),
-    moveSel ? [h('label', { class: 'lbl' }, 'Рубрика'), moveSel] : null,
+    moveSel ? [h('label', { class: 'lbl' }, type === 'rubric' ? 'Простір' : 'Рубрика'), moveSel] : null,
     !isNew && list.length > 1 ? [h('label', { class: 'lbl' }, 'Порядок'), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => move(-1) }, '← Раніше'), h('button', { class: 'btn', onclick: () => move(1) }, 'Пізніше →'))] : null,
     h('div', { class: 'foot' }, !isNew ? h('button', { class: 'btn danger', style: 'flex:none', onclick: del }, icon('trash')) : null, h('button', { class: 'btn', onclick: closeModal }, 'Скасувати'), saveBtn),
   ]);
@@ -889,6 +947,16 @@ async function addAccount(sp, rb, sv) {
 function editAccount(sv, ac, isNew, onCreate) {
   const draft = clone(ac);
   const label = h('input', { class: 'inp', value: draft.label, placeholder: 'Наприклад: Основний, Робочий, L1…' });
+  // своя іконка акаунта (за замовчуванням — іконка сервісу)
+  const iconState = { icon: draft.icon || null, touched: false };
+  const accIconBox = h('div');
+  const showPicker = () => {
+    const urlStub = h('input', { value: sv.url || '' });
+    const nameStub = h('input', { value: sv.name });
+    accIconBox.replaceChildren(iconPicker(iconState, nameStub, urlStub, { reset: 'Як у сервісу', fallback: sv.icon }));
+  };
+  accIconBox.append(h('label', { class: 'lbl' }, 'Іконка'),
+    h('div', { class: 'pick-top' }, iconEl(draft.icon || sv.icon, sv.name, 'md'), h('button', { class: 'chip', onclick: showPicker }, draft.icon ? 'Змінити' : 'Своя іконка')));
   const wrap = h('div');
   const paint = () => {
     wrap.replaceChildren(...draft.fields.map((f, i) => {
@@ -930,6 +998,7 @@ function editAccount(sv, ac, isNew, onCreate) {
       f.name = (f.name || '').trim() || 'Поле'; if (f.kind === 'link') f.value = f.value.trim();
       if (f.note != null) { f.note = f.note.trim(); if (!f.note) delete f.note; }
     });
+    if (iconState.touched) { if (iconState.icon) draft.icon = iconState.icon; else delete draft.icon; }
     draft.updated = Date.now();
     draft.u = Date.now();
     Object.assign(ac, draft);
@@ -947,8 +1016,9 @@ function editAccount(sv, ac, isNew, onCreate) {
     // new service with an untouched empty account: keep it, user can delete
   };
   openModal([
-    h('h2', null, iconEl(sv.icon, sv.name, 'sm'), h('span', { class: 'sp' }, sv.name), h('button', { class: 'ib', onclick: cancel }, icon('close'))),
+    h('h2', null, iconEl(ac.icon || sv.icon, sv.name, 'sm'), h('span', { class: 'sp' }, sv.name), h('button', { class: 'ib', onclick: cancel }, icon('close'))),
     h('label', { class: 'lbl' }, 'Назва акаунта (необов’язково)'), label,
+    accIconBox,
     h('label', { class: 'lbl' }, 'Поля'), wrap,
     h('label', { class: 'lbl' }, 'Додати поле'),
     h('div', { class: 'chips' }, PRESETS.map(([n, k]) => h('button', { class: 'chip', onclick: () => addField(n, k) }, '+ ' + n)), h('button', { class: 'chip', onclick: () => addField('', 'text') }, '+ Своє поле')),
@@ -973,7 +1043,7 @@ function openSearch() {
     const words = q.split(/\s+/).filter(Boolean);
     items = words.length ? all.filter(x => words.every(w => x.hay.includes(w))).sort((x, y) => (y.v.name.toLowerCase().startsWith(words[0]) ? 1 : 0) - (x.v.name.toLowerCase().startsWith(words[0]) ? 1 : 0)).slice(0, 40) : [];
     act = 0;
-    res.replaceChildren(...items.map((it, i) => h('button', { class: 'sitem' + (i === act ? ' act' : ''), onclick: () => pick(it) }, iconEl(it.v.icon, it.v.name, 'sm'),
+    res.replaceChildren(...items.map((it, i) => h('button', { class: 'sitem' + (i === act ? ' act' : ''), onclick: () => pick(it) }, iconEl((it.a && it.a.icon) || it.v.icon, it.v.name, 'sm'),
       h('div', { class: 'grow' }, h('div', { class: 'tt' }, it.v.name + (it.a && it.v.accounts.length > 1 ? ' · ' + accLabel(it.v, it.a) : '')),
         h('div', { class: 'ss' }, it.s.name + ' › ' + it.r.name + (it.a && accHint(it.a) ? ' · ' + accHint(it.a) : ''))))));
     if (words.length && !items.length) res.append(h('div', { class: 'empty' }, 'Нічого не знайдено'));
