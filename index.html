@@ -151,6 +151,10 @@ select.inp{appearance:none;-webkit-appearance:none}
 .mitem .i{color:var(--muted)}
 .mitem span.g{flex:1}
 .mitem select{border:0;background:transparent;font-size:15px;color:var(--accent);font-weight:600}
+.ib.cloud{position:relative}.ib.cloud::after{content:'';position:absolute;right:8px;bottom:9px;width:8px;height:8px;border-radius:50%;background:var(--ok);border:2px solid var(--bg)}
+.ib.cloud.busy::after{background:var(--accent)}.ib.cloud.dirty::after{background:#d9a21b}.ib.cloud.err::after{background:var(--danger)}
+.mval{font-size:14px;color:var(--muted);max-width:60%;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.steps{margin:6px 0 4px;padding-left:20px;font-size:14px;line-height:1.5}.steps li{margin-bottom:4px}
 .note{font-size:13px;color:var(--muted);margin:14px 2px 0;line-height:1.45}
 
 /* search */
@@ -180,7 +184,7 @@ select.inp{appearance:none;-webkit-appearance:none}
 <div id="app"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.1.0';
+const APP_VERSION = '0.2.0';
 const KDF_ITER = 600000;
 
 /* ---------- helpers ---------- */
@@ -222,6 +226,7 @@ const ICONS = {
   load: SV('<path d="M12 20V9M7 14l5-5 5 5"/><path d="M5 4h14"/>'),
   key: SV('<circle cx="8" cy="14" r="4"/><path d="M11 11l8-8M16 6l3 3"/>'),
   timer: SV('<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>'),
+  cloud: SV('<path d="M7 18.5h10.5a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.6 9.1 4.7 4.7 0 0 0 7 18.5z"/>'),
   phone: SV('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1.5 1.5 0 0 1-1.6 1.5A16 16 0 0 1 3.5 5.6 1.5 1.5 0 0 1 5 4z"/>'),
 };
 const icon = (n) => h('span', { class: 'i', html: ICONS[n] });
@@ -323,12 +328,15 @@ function resolve(path) {
   const ac = sv && sv.accounts.find(x => x.id === a);
   return { sp, rb, sv, ac };
 }
-async function save() {
+async function save(opts = {}) {
   S.vault.meta.updated = Date.now();
   S.env.data = await encJSON(S.vault, S.dek);
   S.env.updated = Date.now();
   await Store.set('env', S.env);
+  if (Sync.cfg && opts.sync !== false) { Sync.cfg.dirty = true; await saveSyncCfg(); schedulePush(); }
 }
+function stamp(...nodes) { const t = Date.now(); for (const n of nodes) if (n) n.u = t; }
+function tomb(parentId, id) { (S.vault.del || (S.vault.del = {}))[parentId + '/' + id] = Date.now(); }
 function accLabel(sv, ac) { return ac.label || (sv.accounts.length > 1 ? 'Акаунт ' + (sv.accounts.indexOf(ac) + 1) : 'Акаунт'); }
 function accHint(ac) { const f = ac.fields.find(f => ['email', 'text', 'phone'].includes(f.kind) && f.value); return f ? f.value : ''; }
 
@@ -475,6 +483,8 @@ function renderLock() {
     box.append(
       h('p', null, 'Створи код доступу. Він шифрує всі дані. Якщо його забути, відновити дані неможливо.'),
       p1, p2, err, btn,
+      h('button', { class: 'btn ghost', onclick: () => openModal([h('h2', null, h('span', { class: 'sp' }, 'Підключити хмару'), h('button', { class: 'ib', onclick: closeModal }, icon('close'))),
+        h('p', { class: 'hint' }, 'Для пристрою, коли хмару вже підключено на іншому. Введи те саме сховище, токен і код доступу.'), cloudForm(true)]) }, 'Вже користуюсь на іншому пристрої'),
       h('button', { class: 'btn ghost', onclick: restoreFromFile }, 'Є копія? Відновити з файлу'));
   } else {
     const p = h('input', { class: 'inp', type: 'password', placeholder: 'Код доступу', autocomplete: 'current-password', autofocus: true });
@@ -493,8 +503,8 @@ function renderLock() {
   app.append(box);
   setTimeout(() => { const f = app.querySelector('[autofocus]'); if (f) f.focus(); }, 50);
 }
-function unlocked() { lastAct = Date.now(); S.path = []; S.edit = false; try { history.replaceState({ p: [] }, ''); } catch (e) {} render(); }
-function lock() { S.dek = null; S.vault = null; S.edit = false; S.path = []; closeAll(); render(); }
+function unlocked() { lastAct = Date.now(); S.path = []; S.edit = false; try { history.replaceState({ p: [] }, ''); } catch (e) {} render(); syncAfterUnlock(); }
+function lock() { syncOnLock(); S.dek = null; S.vault = null; S.edit = false; S.path = []; closeAll(); render(); }
 
 /* ---------- main render ---------- */
 function render() {
@@ -514,6 +524,7 @@ function render() {
   const top = h('div', { class: 'top' },
     lvl ? h('button', { class: 'ib', title: 'Назад', onclick: back }, icon('back')) : null,
     h('div', { class: 'titles' }, h('h1', null, title), crumb ? h('div', { class: 'crumb' }, crumb) : null),
+    Sync.cfg ? h('button', { class: 'ib cloud ' + Sync.status, id: 'cloudBtn', title: syncLabel(), onclick: openCloud }, icon('cloud')) : null,
     h('button', { class: 'ib', title: 'Пошук (/)', onclick: openSearch }, icon('search')),
     lvl < 4 ? (S.edit
       ? h('button', { class: 'pill', onclick: () => { S.edit = false; render(); } }, 'Готово')
@@ -642,9 +653,10 @@ function editNode(type, node, sp, rb) {
     for (const s of S.vault.spaces) for (const r of s.rubrics) moveSel.append(h('option', { value: s.id + '|' + r.id, selected: r.id === rb.id }, s.name + ' › ' + r.name));
   }
   const list = type === 'space' ? S.vault.spaces : type === 'rubric' ? sp.rubrics : rb.services;
+  const parentOf = () => (type === 'space' ? S.vault : type === 'rubric' ? sp : rb);
   const move = async d => {
     const i = list.indexOf(node), j = i + d; if (j < 0 || j >= list.length) return;
-    [list[i], list[j]] = [list[j], list[i]]; await save(); render(); toast(d < 0 ? 'Переміщено раніше' : 'Переміщено пізніше');
+    [list[i], list[j]] = [list[j], list[i]]; stamp(parentOf()); await save(); render(); toast(d < 0 ? 'Переміщено раніше' : 'Переміщено пізніше');
   };
   const doSave = async () => {
     const nm = name.value.trim(); if (!nm) { name.focus(); return; }
@@ -654,25 +666,25 @@ function editNode(type, node, sp, rb) {
       const d = await fetchLogo(url.value); if (d) ic = { t: 'img', v: d };
     }
     if (isNew) {
-      const base = { id: uid(), name: nm, icon: ic };
+      const base = { id: uid(), name: nm, icon: ic, u: Date.now() }; stamp(parentOf());
       if (type === 'space') { base.rubrics = []; S.vault.spaces.push(base); }
       else if (type === 'rubric') { base.services = []; sp.rubrics.push(base); }
       else {
         Object.assign(base, { url: normUrl(url.value), accounts: [] }); rb.services.push(base);
-        const acc = { id: uid(), label: '', fields: [{ id: uid(), name: 'Логін', kind: 'text', value: '' }, { id: uid(), name: 'Пароль', kind: 'secret', value: '' }], created: Date.now() };
+        const acc = { id: uid(), label: '', fields: [{ id: uid(), name: 'Логін', kind: 'text', value: '' }, { id: uid(), name: 'Пароль', kind: 'secret', value: '' }], created: Date.now(), u: Date.now() };
         base.accounts.push(acc);
         await save(); closeModal();
         go([sp.id, rb.id, base.id, acc.id]); editAccount(base, acc, true);
         return;
       }
     } else {
-      node.name = nm; node.icon = ic;
+      node.name = nm; node.icon = ic; stamp(node);
       if (type === 'service') {
         node.url = normUrl(url.value);
         const [ns, nr] = moveSel.value.split('|');
         if (nr !== rb.id) {
           const tsp = S.vault.spaces.find(x => x.id === ns), trb = tsp.rubrics.find(x => x.id === nr);
-          rb.services.splice(rb.services.indexOf(node), 1); trb.services.push(node);
+          rb.services.splice(rb.services.indexOf(node), 1); trb.services.push(node); tomb(rb.id, node.id); stamp(rb, trb, node);
           await save(); closeModal(); go([tsp.id, trb.id], true); toast('Переміщено в «' + trb.name + '»'); return;
         }
       }
@@ -683,7 +695,7 @@ function editNode(type, node, sp, rb) {
     const cnt = type === 'space' ? node.rubrics.reduce((a, r) => a + r.services.length, 0) : type === 'rubric' ? node.services.length : node.accounts.length;
     const what = type === 'service' ? cnt + ' ' + plural(cnt, 'акаунт', 'акаунти', 'акаунтів') : cnt + ' ' + plural(cnt, 'сервіс', 'сервіси', 'сервісів');
     if (!(await confirmBox(`Видалити «${node.name}»?` + (cnt ? ` Усередині ${what}, вони теж зникнуть назавжди.` : '')))) return;
-    list.splice(list.indexOf(node), 1); await save(); closeAll(); render(); toast('Видалено');
+    list.splice(list.indexOf(node), 1); tomb(parentOf().id || 'root', node.id); stamp(parentOf()); await save(); closeAll(); render(); toast('Видалено');
   };
   const saveBtn = h('button', { class: 'btn primary', onclick: doSave }, isNew ? 'Створити' : 'Зберегти');
   name.addEventListener('keydown', e => e.key === 'Enter' && doSave());
@@ -701,7 +713,7 @@ function editNode(type, node, sp, rb) {
 async function addAccount(sp, rb, sv) {
   const acc = { id: uid(), label: '', fields: [{ id: uid(), name: 'Логін', kind: 'text', value: '' }, { id: uid(), name: 'Пароль', kind: 'secret', value: '' }], created: Date.now() };
   editAccount(sv, acc, true, async () => {
-    sv.accounts.push(acc); await save();
+    sv.accounts.push(acc); stamp(sv); await save();
     // Назад з нового акаунта має вести до списку акаунтів цього сервісу
     if (S.path.length === 4) { try { history.replaceState({ p: [sp.id, rb.id, sv.id] }, ''); } catch (e) {} }
     go([sp.id, rb.id, sv.id, acc.id]);
@@ -741,13 +753,14 @@ function editAccount(sv, ac, isNew, onCreate) {
     draft.fields = draft.fields.filter(f => (f.name && f.name.trim()) || (f.value && f.value.trim()));
     draft.fields.forEach(f => { f.name = (f.name || '').trim() || 'Поле'; if (f.kind === 'link') f.value = f.value.trim(); });
     draft.updated = Date.now();
+    draft.u = Date.now();
     Object.assign(ac, draft);
     if (isNew && onCreate) { closeModal(); await onCreate(); return; }
     await save(); closeModal(); render(); toast('Збережено');
   };
   const del = async () => {
     if (!(await confirmBox('Видалити цей акаунт з усіма даними?'))) return;
-    sv.accounts.splice(sv.accounts.indexOf(ac), 1); await save(); closeAll();
+    sv.accounts.splice(sv.accounts.indexOf(ac), 1); tomb(sv.id, ac.id); stamp(sv); await save(); closeAll();
     const p = S.path.slice(0, 3);
     go(sv.accounts.length === 1 ? [...p, sv.accounts[0].id] : sv.accounts.length ? p : p.slice(0, 2), true); toast('Видалено');
   };
@@ -800,17 +813,18 @@ function openSearch() {
 /* ---------- menu / settings ---------- */
 function openMenu() {
   const sel = h('select', null, [1, 2, 5, 10, 30].map(m => h('option', { value: m, selected: m === S.vault.settings.autolock }, m + ' хв')));
-  sel.onchange = async () => { S.vault.settings.autolock = +sel.value; await save(); toast('Збережено'); };
+  sel.onchange = async () => { S.vault.settings.autolock = +sel.value; stamp(S.vault); await save(); toast('Збережено'); };
   const lb = S.vault.meta.lastBackup;
   openModal([
     h('h2', null, h('span', { class: 'sp' }, 'Меню'), h('button', { class: 'ib', onclick: closeModal }, icon('close'))),
     h('div', { class: 'mlist' },
       h('button', { class: 'mitem', onclick: lock }, icon('lock'), h('span', { class: 'g' }, 'Заблокувати зараз')),
+      h('button', { class: 'mitem', onclick: () => { closeModal(); openCloud(); } }, icon('cloud'), h('span', { class: 'g' }, 'Хмара'), h('span', { class: 'mval' }, Sync.cfg ? syncLabel() : 'Не підключено')),
       h('label', { class: 'mitem' }, icon('timer'), h('span', { class: 'g' }, 'Автоблокування'), sel),
       h('button', { class: 'mitem', onclick: () => { closeModal(); exportBackup(); } }, icon('save'), h('span', { class: 'g' }, 'Зберегти копію у файл')),
       h('button', { class: 'mitem', onclick: () => { closeModal(); restoreFromFile(); } }, icon('load'), h('span', { class: 'g' }, 'Відновити з файлу')),
       h('button', { class: 'mitem', onclick: () => { closeModal(); changeCode(); } }, icon('key'), h('span', { class: 'g' }, 'Змінити код доступу'))),
-    h('p', { class: 'note' }, 'Дані зберігаються зашифрованими на цьому пристрої. Синхронізація з хмарою буде наступним кроком, а поки регулярно зберігай копію у файл (наприклад, на Google Диск).' +
+    h('p', { class: 'note' }, (Sync.cfg ? 'Дані синхронізуються з твоїм приватним сховищем GitHub у зашифрованому вигляді. Копія у файл — запасний варіант.' : 'Зараз дані тільки на цьому пристрої. Підключи хмару або регулярно зберігай копію у файл.') +
       (lb ? ' Остання копія: ' + new Date(lb).toLocaleDateString('uk-UA') + '.' : '')),
     h('p', { class: 'note' }, 'Версія ' + APP_VERSION + ' · Пошук: клавіша / або Ctrl+K'),
   ]);
@@ -844,7 +858,9 @@ function restoreFromFile() {
     const dek = await tryUnwrap(env, code);
     if (!dek) { toast('Невірний код для цієї копії'); return; }
     const vault = await decJSON(env.data, dek);
-    S.env = env; S.dek = dek; S.vault = vault; await save(); unlocked(); toast('Дані відновлено');
+    S.env = env; S.dek = dek; S.vault = vault; S.env.keyAt = Date.now();
+    if (Sync.cfg) { Sync.cfg.force = true; if (Sync.token) Sync.cfg.tokenBox = await encJSON({ t: Sync.token }, dek); }
+    await save(); unlocked(); toast('Дані відновлено');
   };
   inp.click();
 }
@@ -861,12 +877,280 @@ function changeCode() {
     btn.disabled = true; btn.textContent = 'Перевіряю…';
     if (!(await tryUnwrap(S.env, cur.value))) { btn.disabled = false; btn.textContent = 'Змінити'; err.textContent = 'Поточний код невірний'; return; }
     const { kdf, kek } = await makeKdf(n1.value);
-    S.env.kdf = kdf; S.env.wrap = await wrapDEK(S.dek, kek); await save();
+    S.env.kdf = kdf; S.env.wrap = await wrapDEK(S.dek, kek); S.env.keyAt = Date.now(); await save();
     closeModal(); toast('Код змінено. Збережи нову копію у файл.');
   };
   openModal([h('h2', null, 'Змінити код доступу'), h('div', { class: 'mlist' }, cur, n1, n2), err,
     h('p', { class: 'note', style: 'margin-top:0' }, 'Старі копії у файлах відкриватимуться старим кодом.'),
     h('div', { class: 'foot' }, h('button', { class: 'btn', onclick: closeModal }, 'Скасувати'), btn)]);
+}
+
+/* ---------- cloud sync: encrypted file in a private GitHub repo ---------- */
+// Хмара = один зашифрований файл data.json у приватному репозиторії користувача.
+// Токен зберігається на пристрої тільки в зашифрованому вигляді (ключем сховища).
+const Sync = { cfg: null, token: null, busy: false, status: 'ok', msg: '', timer: null, lastPushAt: 0, again: false };
+async function saveSyncCfg() { if (Sync.cfg) await Store.set('sync', Sync.cfg); else await Store.set('sync', null); }
+function syncLabel() {
+  if (!Sync.cfg) return 'Не підключено';
+  if (Sync.status === 'busy') return 'Синхронізую…';
+  if (Sync.status === 'err') return Sync.msg || 'Помилка';
+  if (Sync.cfg.dirty) return 'Є незбережені в хмарі зміни';
+  return Sync.cfg.lastSync ? 'Збережено ' + new Date(Sync.cfg.lastSync).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' }) : 'Підключено';
+}
+function setSyncStatus(st, msg) {
+  Sync.status = st; Sync.msg = msg || '';
+  const b = document.getElementById('cloudBtn');
+  if (b) { b.className = 'ib cloud ' + (st === 'ok' && Sync.cfg && Sync.cfg.dirty ? 'dirty' : st); b.title = syncLabel(); }
+  const l = document.getElementById('cloudState'); if (l) l.textContent = syncLabel();
+}
+function parseRepo(v) {
+  v = (v || '').trim().replace(/^https?:\/\/(www\.)?github\.com\//i, '').replace(/\.git$/, '').replace(/\/+$/, '');
+  const m = v.match(/^([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+)$/); return m ? { owner: m[1], repo: m[2] } : null;
+}
+async function gitSha(bytes) {
+  const head = te.encode('blob ' + bytes.length + '\0');
+  const all = new Uint8Array(head.length + bytes.length); all.set(head); all.set(bytes, head.length);
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-1', all)), b => b.toString(16).padStart(2, '0')).join('');
+}
+class SyncError extends Error { constructor(code, msg) { super(msg); this.code = code; } }
+async function ghFetch(cfg, token, method, body) {
+  const url = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${cfg.path || 'data.json'}`;
+  let r;
+  try {
+    r = await fetch(url, {
+      method, cache: 'no-store', credentials: 'omit',
+      headers: Object.assign({ Authorization: 'Bearer ' + token, Accept: method === 'GET' ? 'application/vnd.github.raw+json' : 'application/vnd.github+json' }, body ? { 'Content-Type': 'application/json' } : {}),
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch (e) { throw new SyncError('net', 'Немає з’єднання'); }
+  if (r.status === 401) throw new SyncError('auth', 'Токен недійсний або прострочений');
+  if (r.status === 403) throw new SyncError('auth', 'Токен не має доступу до сховища');
+  return r;
+}
+async function ghGet(cfg, token) {
+  const r = await ghFetch(cfg, token, 'GET');
+  if (r.status === 404) {
+    // 404 буває і коли файлу ще немає, і коли репозиторій не знайдено
+    const rr = await fetch(`https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}`, { cache: 'no-store', credentials: 'omit', headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' } }).catch(() => null);
+    if (!rr || !rr.ok) throw new SyncError('repo', 'Сховище не знайдено. Перевір назву й доступ токена');
+    return null;
+  }
+  if (!r.ok) throw new SyncError('http', 'GitHub відповів помилкою ' + r.status);
+  const buf = new Uint8Array(await r.arrayBuffer());
+  return { text: td.decode(buf), sha: await gitSha(buf) };
+}
+async function ghPut(cfg, token, env, sha) {
+  const bytes = te.encode(JSON.stringify(env));
+  const body = { message: 'update', content: b64e(bytes) }; if (sha) body.sha = sha;
+  const r = await ghFetch(cfg, token, 'PUT', body);
+  if (r.status === 409 || r.status === 422) throw new SyncError('conflict', 'Конфлікт версій');
+  if (!r.ok) throw new SyncError('http', 'GitHub відповів помилкою ' + r.status);
+  const j = await r.json(); return (j.content && j.content.sha) || await gitSha(bytes);
+}
+
+/* merge two copies of the vault: newest change wins per item, deletions are remembered */
+const CHILD = [null, 'rubrics', 'services', 'accounts', null];
+function mergeList(pid, la, lb, preferA, del, lvl) {
+  la = la || []; lb = lb || [];
+  const ma = new Map(la.map(x => [x.id, x])), mb = new Map(lb.map(x => [x.id, x]));
+  const first = preferA ? la : lb, second = preferA ? lb : la, firstMap = preferA ? ma : mb;
+  const ids = [...first.map(x => x.id), ...second.map(x => x.id).filter(id => !firstMap.has(id))];
+  const out = [];
+  for (const id of ids) {
+    const x = ma.get(id), y = mb.get(id), d = del[pid + '/' + id] || 0;
+    if (x && y) out.push(mergeNode(x, y, del, lvl));
+    else { const n = x || y; if (!d || (n.u || 0) > d) out.push(n); }
+  }
+  return out;
+}
+function mergeNode(x, y, del, lvl) {
+  const newer = (x.u || 0) >= (y.u || 0) ? x : y, ck = CHILD[lvl];
+  if (!ck) return newer;
+  return Object.assign({}, newer, { [ck]: mergeList(x.id, x[ck], y[ck], newer === x, del, lvl + 1) });
+}
+function mergeVaults(a, b) {
+  const del = Object.assign({}, a.del || {});
+  for (const [k, v] of Object.entries(b.del || {})) del[k] = Math.max(del[k] || 0, v);
+  const na = (a.u || 0) >= (b.u || 0) ? a : b;
+  const out = Object.assign({}, na, { del });
+  out.meta = Object.assign({}, b.meta || {}, a.meta || {});
+  const lb = Math.max((a.meta && a.meta.lastBackup) || 0, (b.meta && b.meta.lastBackup) || 0); if (lb) out.meta.lastBackup = lb;
+  out.spaces = mergeList('root', a.spaces, b.spaces, na === a, del, 1);
+  return out;
+}
+// злиття даних з двох незалежних сховищ (різні пристрої до підключення хмари): однакові назви = одне ціле
+function mergeForeign(base, extra) {
+  const out = clone(base), t = Date.now(), key = x => (x.name || '').trim().toLowerCase();
+  for (const lsp of extra.spaces) {
+    let tsp = out.spaces.find(x => key(x) === key(lsp));
+    if (!tsp) { out.spaces.push(Object.assign(clone(lsp), { u: t })); out.u = t; continue; }
+    for (const lrb of lsp.rubrics) {
+      let trb = tsp.rubrics.find(x => key(x) === key(lrb));
+      if (!trb) { tsp.rubrics.push(Object.assign(clone(lrb), { u: t })); tsp.u = t; continue; }
+      for (const lsv of lrb.services) {
+        const tsv = trb.services.find(x => key(x) === key(lsv));
+        if (!tsv) { trb.services.push(Object.assign(clone(lsv), { u: t })); trb.u = t; continue; }
+        for (const a of lsv.accounts) if (!tsv.accounts.some(x => x.id === a.id)) tsv.accounts.push(Object.assign(clone(a), { u: t }));
+        if (!tsv.url && lsv.url) tsv.url = lsv.url;
+        tsv.u = t;
+      }
+    }
+  }
+  return out;
+}
+const vaultHasData = v => v.spaces.some(s => s.rubrics.some(r => r.services.length));
+
+function schedulePush() { clearTimeout(Sync.timer); Sync.timer = setTimeout(() => syncNow(), 1500); setSyncStatus(Sync.status === 'err' ? 'err' : 'ok', Sync.msg); }
+async function syncNow(depth = 0) {
+  if (!Sync.cfg || !Sync.token || !S.dek) return;
+  if (Sync.busy) { Sync.again = true; return; }
+  Sync.busy = true; setSyncStatus('busy');
+  try {
+    const cfg = Sync.cfg, token = Sync.token;
+    const remote = await ghGet(cfg, token);
+    if (!S.dek) return;
+    if (!remote) {
+      cfg.sha = await ghPut(cfg, token, S.env, null);
+    } else if (cfg.force) {
+      cfg.sha = await ghPut(cfg, token, S.env, remote.sha); cfg.force = false;
+    } else if (remote.sha === cfg.sha) {
+      if (cfg.dirty) cfg.sha = await ghPut(cfg, token, S.env, remote.sha);
+    } else {
+      const renv = JSON.parse(remote.text);
+      let rv;
+      try { rv = await decJSON(renv.data, S.dek); } catch (e) { throw new SyncError('key', 'Дані в хмарі зашифровані іншим кодом. Відкрий «Хмара» і підключи заново'); }
+      if ((renv.keyAt || 0) > (S.env.keyAt || 0)) { S.env.kdf = renv.kdf; S.env.wrap = renv.wrap; S.env.keyAt = renv.keyAt; toast('Код доступу змінено на іншому пристрої'); }
+      const merged = cfg.dirty ? mergeVaults(S.vault, rv) : rv;
+      S.vault = merged;
+      await save({ sync: false });
+      cfg.sha = remote.sha;
+      if (cfg.dirty) cfg.sha = await ghPut(cfg, token, S.env, remote.sha);
+      if (!S.modals.length) render();
+    }
+    cfg.dirty = false; cfg.lastSync = Date.now(); Sync.lastPushAt = Date.now();
+    await saveSyncCfg(); setSyncStatus('ok');
+  } catch (e) {
+    if (e.code === 'conflict' && depth < 3) { Sync.busy = false; return syncNow(depth + 1); }
+    if (e.code === 'net') setSyncStatus('ok'); // офлайн: зміни відправимо пізніше
+    else setSyncStatus('err', e.message || 'Помилка синхронізації');
+  } finally {
+    Sync.busy = false;
+    if (Sync.again) { Sync.again = false; setTimeout(() => syncNow(), 300); }
+  }
+}
+async function syncAfterUnlock() {
+  Sync.token = null;
+  if (!Sync.cfg || !Sync.cfg.tokenBox) return;
+  try { Sync.token = (await decJSON(Sync.cfg.tokenBox, S.dek)).t; } catch (e) { setSyncStatus('err', 'Потрібно ввести токен заново'); return; }
+  syncNow();
+}
+function syncOnLock() {
+  // зміни, які ще не пішли в хмару, відправляємо вже зашифрованими
+  if (Sync.cfg && Sync.cfg.dirty && Sync.token && S.env && !Sync.busy) {
+    const cfg = Sync.cfg, token = Sync.token, env = clone(S.env);
+    ghPut(cfg, token, env, cfg.sha).then(async sha => { cfg.sha = sha; cfg.dirty = false; cfg.lastSync = Date.now(); await saveSyncCfg(); }).catch(() => {});
+  }
+  clearTimeout(Sync.timer); Sync.token = null;
+}
+setInterval(() => { if (S.dek && !document.hidden && Date.now() - Sync.lastPushAt > 60000) syncNow(); }, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.dek && Date.now() - Sync.lastPushAt > 5000) syncNow(); });
+
+/* connect a device that is already unlocked */
+async function connectUnlocked(rp, token, btn, err) {
+  const cfg = { owner: rp.owner, repo: rp.repo, path: 'data.json', sha: null, dirty: true };
+  const remote = await ghGet(cfg, token);
+  if (remote) {
+    const renv = JSON.parse(remote.text);
+    if (!renv || renv.app !== 'lch') throw new SyncError('repo', 'У цьому сховищі лежить чужий файл data.json');
+    let rv = null;
+    try { rv = await decJSON(renv.data, S.dek); } catch (e) { rv = null; }
+    if (rv) {
+      S.vault = mergeVaults(S.vault, rv);
+      if ((renv.keyAt || 0) > (S.env.keyAt || 0)) { S.env.kdf = renv.kdf; S.env.wrap = renv.wrap; S.env.keyAt = renv.keyAt; }
+    } else {
+      const code = await askCode('Код від хмари', 'У хмарі вже є дані з іншого пристрою. Введи код доступу, яким ти відкриваєш їх там. Після цього тут теж буде цей код.');
+      if (!code) throw new SyncError('cancel', '');
+      const dek = await tryUnwrap(renv, code);
+      if (!dek) throw new SyncError('code', 'Невірний код від хмари');
+      rv = await decJSON(renv.data, dek);
+      S.vault = vaultHasData(S.vault) ? mergeForeign(rv, S.vault) : rv;
+      S.env = { app: 'lch', v: 1, kdf: renv.kdf, wrap: renv.wrap, keyAt: renv.keyAt || Date.now(), data: null };
+      S.dek = dek;
+    }
+    cfg.sha = remote.sha;
+  }
+  cfg.tokenBox = await encJSON({ t: token }, S.dek);
+  Sync.cfg = cfg; Sync.token = token;
+  await save();
+  await syncNow();
+}
+/* connect a brand-new device from the first screen */
+async function connectFresh(rp, token, code) {
+  const cfg = { owner: rp.owner, repo: rp.repo, path: 'data.json', sha: null, dirty: false };
+  const remote = await ghGet(cfg, token);
+  if (!remote) throw new SyncError('empty', 'У хмарі ще немає даних. Спершу підключи хмару на пристрої, де вони є');
+  const renv = JSON.parse(remote.text);
+  const dek = await tryUnwrap(renv, code);
+  if (!dek) throw new SyncError('code', 'Невірний код доступу');
+  S.vault = await decJSON(renv.data, dek);
+  S.env = renv; S.dek = dek;
+  cfg.sha = remote.sha; cfg.lastSync = Date.now(); cfg.tokenBox = await encJSON({ t: token }, dek);
+  Sync.cfg = cfg;
+  await Store.set('env', S.env); await saveSyncCfg();
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+  unlocked();
+}
+
+function cloudHelp() {
+  return h('ol', { class: 'steps' },
+    h('li', null, 'На GitHub створи нове сховище (New repository), наприклад ', h('b', null, 'meters-data'), ', обов’язково ', h('b', null, 'Private'), '.'),
+    h('li', null, 'Відкрий Settings → Developer settings → Personal access tokens → ', h('b', null, 'Fine-grained tokens'), ' → Generate new token.'),
+    h('li', null, 'Expiration: найдовший термін. Repository access: ', h('b', null, 'Only select repositories'), ' → meters-data.'),
+    h('li', null, 'Permissions → Repository permissions → ', h('b', null, 'Contents: Read and write'), '. Натисни Generate і скопіюй токен (github_pat_…).'));
+}
+function cloudForm(fresh) {
+  const repo = h('input', { class: 'inp', placeholder: 'нік/meters-data', autocapitalize: 'off', spellcheck: 'false', autocomplete: 'off', value: Sync.cfg ? Sync.cfg.owner + '/' + Sync.cfg.repo : '' });
+  const tok = h('input', { class: 'inp', type: 'password', placeholder: 'github_pat_…', autocapitalize: 'off', spellcheck: 'false', autocomplete: 'off' });
+  const code = fresh ? h('input', { class: 'inp', type: 'password', placeholder: 'Код доступу, як на іншому пристрої', autocomplete: 'off' }) : null;
+  const err = h('div', { class: 'err' });
+  const btn = h('button', { class: 'btn primary wide' }, 'Підключити');
+  btn.onclick = async () => {
+    err.textContent = '';
+    const rp = parseRepo(repo.value); if (!rp) { err.textContent = 'Впиши сховище у вигляді нік/назва'; return; }
+    const t = tok.value.trim(); if (t.length < 20) { err.textContent = 'Встав токен повністю'; return; }
+    if (fresh && !code.value) { err.textContent = 'Введи код доступу'; return; }
+    btn.disabled = true; btn.textContent = 'Підключаю…';
+    try {
+      if (fresh) { await connectFresh(rp, t, code.value); closeAll(); toast('Хмару підключено'); }
+      else { await connectUnlocked(rp, t); closeAll(); render(); toast('Хмару підключено'); }
+    } catch (e) {
+      btn.disabled = false; btn.textContent = 'Підключити';
+      if (e.code !== 'cancel') err.textContent = e.message || 'Не вдалося підключити';
+    }
+  };
+  return [h('label', { class: 'lbl' }, 'Сховище на GitHub'), repo, h('label', { class: 'lbl' }, 'Токен доступу'), tok,
+    code ? [h('label', { class: 'lbl' }, 'Код доступу'), code] : null, err, btn];
+}
+function openCloud() {
+  if (!S.dek) return;
+  const title = h('h2', null, h('span', { class: 'sp' }, 'Хмара'), h('button', { class: 'ib', onclick: closeModal }, icon('close')));
+  if (!Sync.cfg || !Sync.token) {
+    openModal([title,
+      h('p', { class: 'hint' }, 'Зашифровані дані зберігатимуться у твоєму приватному сховищі GitHub і з’являться на всіх пристроях. GitHub бачить тільки шифр. Безкоштовно.'),
+      Sync.cfg && !Sync.token ? h('p', { class: 'err' }, 'Введи токен ще раз.') : cloudHelp(),
+      cloudForm(false)]);
+    return;
+  }
+  openModal([title,
+    h('div', { class: 'mlist' },
+      h('div', { class: 'mitem' }, icon('cloud'), h('span', { class: 'g' }, Sync.cfg.owner + '/' + Sync.cfg.repo), h('span', { class: 'mval', id: 'cloudState' }, syncLabel())),
+      h('button', { class: 'mitem', onclick: () => syncNow() }, icon('gen'), h('span', { class: 'g' }, 'Синхронізувати зараз')),
+      h('button', { class: 'mitem', onclick: () => { closeModal(); Sync.token = null; openCloud(); } }, icon('key'), h('span', { class: 'g' }, 'Ввести новий токен')),
+      h('button', { class: 'mitem', onclick: async () => {
+        if (!(await confirmBox('Відключити хмару на цьому пристрої? Дані в хмарі й тут залишаться, просто перестануть синхронізуватися.', 'Відключити'))) return;
+        Sync.cfg = null; Sync.token = null; await saveSyncCfg(); closeAll(); render(); toast('Хмару відключено');
+      } }, icon('close'), h('span', { class: 'g' }, 'Відключити на цьому пристрої'))),
+    h('p', { class: 'note' }, 'Зміни відправляються автоматично через кілька секунд. GitHub зберігає кожну попередню версію файлу, тож це ще й автоматичні резервні копії.')]);
 }
 
 /* ---------- auto-lock & privacy ---------- */
@@ -888,6 +1172,7 @@ addEventListener('keydown', e => {
 /* ---------- boot ---------- */
 (async function boot() {
   try { S.env = await Store.get('env'); } catch (e) { S.env = null; }
+  try { Sync.cfg = await Store.get('sync'); } catch (e) { Sync.cfg = null; }
   render();
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && window.top === window.self) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
