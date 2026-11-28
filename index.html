@@ -171,6 +171,7 @@ select.inp{appearance:none;-webkit-appearance:none}
 .fe .ib{width:38px;height:38px;color:var(--muted)}
 .fe .valwrap{display:flex;gap:4px;align-items:flex-start;margin-top:6px}
 .fe .valwrap .inp{flex:1;background:var(--card2)}
+.inp.masked{-webkit-text-security:disc;text-security:disc;font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.1em}
 .fe .noteinp{margin-top:6px;height:38px;font-size:15px;background:var(--card2)}
 .fe .ib.on{color:var(--accent)}
 .via{display:flex;align-items:center;gap:8px;font-size:17px}
@@ -236,7 +237,7 @@ select.inp{appearance:none;-webkit-appearance:none}
 <div id="app"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.5.1';
+const APP_VERSION = '0.5.2';
 const KDF_ITER = 600000;
 
 /* ---------- helpers ---------- */
@@ -1025,7 +1026,7 @@ async function addAccount(sp, rb, sv) {
 
 function editAccount(sv, ac, isNew, onCreate) {
   const draft = clone(ac);
-  const label = h('input', { class: 'inp', value: draft.label, placeholder: 'Наприклад: Основний, Робочий, L1…' });
+  const label = h('input', { class: 'inp', value: draft.label, placeholder: 'Наприклад: Основний, Робочий, L1…', autocomplete: 'off', name: 'l' + uid(), 'data-lpignore': 'true', 'data-1p-ignore': 'true' });
   // своя іконка акаунта (за замовчуванням — іконка сервісу)
   const iconState = { icon: draft.icon || null, touched: false };
   const accIconBox = h('div');
@@ -1039,7 +1040,7 @@ function editAccount(sv, ac, isNew, onCreate) {
   const wrap = h('div');
   const paint = () => {
     wrap.replaceChildren(...draft.fields.map((f, i) => {
-      const nm = h('input', { class: 'inp nm', value: f.name, placeholder: 'Назва поля' });
+      const nm = h('input', { class: 'inp nm', value: f.name, placeholder: 'Назва поля', autocomplete: 'off', name: 'n' + uid(), 'data-lpignore': 'true', 'data-1p-ignore': 'true' });
       nm.oninput = () => (f.name = nm.value);
       const kind = h('select', { class: 'inp' }, Object.entries(FIELD_KINDS).map(([k, t]) => h('option', { value: k, selected: k === f.kind }, t)));
       kind.onchange = async () => {
@@ -1053,13 +1054,13 @@ function editAccount(sv, ac, isNew, onCreate) {
         const x = f.ref && findAccount(f.ref);
         return h('button', { class: 'inp viabtn', onclick: async () => { const id = await pickAccount(ac.id); if (id) { f.ref = id; paint(); } } },
           x ? [iconEl(x.a.icon || x.v.icon, x.v.name, 'xs'), h('span', null, x.v.name + (accHint(x.a) ? ' · ' + accHint(x.a) : ''))] : h('span', { style: 'color:var(--accent)' }, 'Вибрати акаунт…'));
-      })() : multi ? h('textarea', { class: 'inp', rows: 3, placeholder: KIND_PH.note }) : h('input', { class: 'inp', type: f.kind === 'secret' ? 'password' : 'text', placeholder: KIND_PH[f.kind] || 'Значення', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', inputmode: f.kind === 'phone' ? 'tel' : f.kind === 'email' ? 'email' : f.kind === 'link' ? 'url' : null });
+      })() : multi ? h('textarea', { class: 'inp', rows: 3, placeholder: KIND_PH.note }) : h('input', { class: 'inp' + (f.kind === 'secret' ? ' masked' : ''), type: 'text', name: 'v' + uid(), 'data-lpignore': 'true', 'data-1p-ignore': 'true', 'data-form-type': 'other', placeholder: KIND_PH[f.kind] || 'Значення', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', inputmode: f.kind === 'phone' ? 'tel' : f.kind === 'email' ? 'email' : f.kind === 'link' ? 'url' : null });
       if (f.kind !== 'via') { val.value = f.value || ''; val.oninput = () => (f.value = val.value); }
       const tools = [];
       if (f.kind === 'secret') {
         const eye = h('button', { class: 'ib', title: 'Показати' }, icon('eye'));
-        eye.onclick = () => { const s = val.type === 'password'; val.type = s ? 'text' : 'password'; eye.replaceChildren(icon(s ? 'eyeoff' : 'eye')); };
-        tools.push(eye, h('button', { class: 'ib', title: 'Згенерувати пароль', onclick: () => { f.value = genPassword(); val.value = f.value; val.type = 'text'; toast('Новий пароль згенеровано'); } }, icon('gen')));
+        eye.onclick = () => { const s = val.classList.toggle('masked'); eye.replaceChildren(icon(s ? 'eye' : 'eyeoff')); };
+        tools.push(eye, h('button', { class: 'ib', title: 'Згенерувати пароль', onclick: () => { f.value = genPassword(); val.value = f.value; val.classList.remove('masked'); toast('Новий пароль згенеровано'); } }, icon('gen')));
       }
       // необов'язковий коментар до поля
       const hasNote = f.note != null;
