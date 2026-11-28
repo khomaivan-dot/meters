@@ -174,6 +174,9 @@ select.inp{appearance:none;-webkit-appearance:none}
 .inp.masked{-webkit-text-security:disc;text-security:disc;font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.1em}
 .fe .noteinp{margin-top:6px;height:38px;font-size:15px;background:var(--card2)}
 .fe .ib.on{color:var(--accent)}
+.trow{display:flex;align-items:center;gap:10px;padding:10px 8px 10px 14px;position:relative}
+.trow+.trow::before{content:'';position:absolute;top:0;left:64px;right:0;height:.5px;background:var(--line)}
+.trow .grow{flex:1;min-width:0}.trow .tt{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.trow .ss{font-size:13px;color:var(--muted)}
 .via{display:flex;align-items:center;gap:8px;font-size:17px}
 .inp.viabtn{display:flex;align-items:center;gap:8px;text-align:left;cursor:pointer}
 .tray{position:fixed;left:0;right:0;bottom:0;z-index:150;background:var(--navbg);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);
@@ -237,7 +240,7 @@ select.inp{appearance:none;-webkit-appearance:none}
 <div id="app"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.5.2';
+const APP_VERSION = '0.6.0';
 const KDF_ITER = 600000;
 
 /* ---------- helpers ---------- */
@@ -662,7 +665,7 @@ function unlocked() {
   lastAct = Date.now(); S.path = []; S.edit = false;
   try { history.replaceState({ p: [] }, ''); } catch (e) {}
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-  const migrated = migrateIcons(S.vault);
+  const migrated = migrateIcons(S.vault) | purgeOld(S.vault);
   render(); toTop();
   syncAfterUnlock().then(() => { if (migrated && S.dek) save(); });
 }
@@ -767,8 +770,84 @@ function viewAccount(app, sp, rb, sv, ac) {
   } else {
     app.append(h('div', { class: 'group' }, ac.fields.map(fieldRow)));
   }
+  const hist = (ac.history || []).filter(x => Date.now() - x.t < KEEP_MS);
+  if (hist.length) {
+    const box = h('div', { class: 'hidden' }, h('div', { class: 'group' }, hist.slice().reverse().map(x => fieldRow({ name: x.name + ' · ' + (x.removed ? 'видалено ' : 'до ') + new Date(x.t).toLocaleDateString('uk-UA'), kind: x.kind === 'secret' ? 'secret' : 'text', value: x.value }))),
+      h('p', { class: 'note' }, 'Старі значення зберігаються 60 днів, потім зникають самі.'));
+    const tgl = h('button', { class: 'btn ghost', onclick: () => { const open = box.classList.toggle('hidden'); tgl.lastChild.textContent = (open ? 'Показати' : 'Сховати') + ' історію змін (' + hist.length + ')'; } }, icon('timer'), h('span', null, 'Показати історію змін (' + hist.length + ')'));
+    app.append(h('div', { class: 'actions', style: 'margin-bottom:6px' }, tgl), box);
+  }
   app.append(h('div', { class: 'actions' },
     h('button', { class: 'btn ghost', onclick: () => addAccount(sp, rb, sv) }, icon('plus'), 'Ще один акаунт ' + sv.name)));
+}
+/* ---------- «Нещодавно видалені»: 60 днів ---------- */
+const KEEP_MS = 60 * 864e5;
+function toTrash(kind, item, from) { (S.vault.trash || (S.vault.trash = [])).push({ id: uid(), kind, t: Date.now(), item: clone(item), from: from || {} }); }
+function purgeOld(v) {
+  const now = Date.now(); let ch = false;
+  if (v.trash) { const n = v.trash.filter(e => now - e.t < KEEP_MS); if (n.length !== v.trash.length) { v.trash = n; ch = true; } }
+  for (const s of v.spaces) for (const r of s.rubrics) for (const x of r.services) for (const a of x.accounts)
+    if (a.history) { const n = a.history.filter(e => now - e.t < KEEP_MS); if (n.length !== a.history.length) { a.history = n; ch = true; } }
+  return ch;
+}
+function dropTrash(e) { S.vault.trash = (S.vault.trash || []).filter(x => x !== e); tomb('trash', e.id); }
+async function restoreTrash(e) {
+  const v = S.vault, it = clone(e.item); stamp(it);
+  const firstRubric = () => {
+    for (const s of v.spaces) if (s.rubrics.length) return [s, s.rubrics[0]];
+    if (!v.spaces.length) v.spaces.push({ id: uid(), name: 'Відновлені', icon: symIcon('folder'), rubrics: [], u: Date.now() });
+    const r = { id: uid(), name: 'Відновлені', icon: symIcon('folder'), services: [], u: Date.now() }; v.spaces[0].rubrics.push(r); stamp(v.spaces[0]); return [v.spaces[0], r];
+  };
+  let where = '';
+  // якщо такий елемент уже є (наприклад, сервіс відтворено при відновленні акаунта) — зливаємо вміст, без дублікатів
+  const CK = { space: 'rubrics', rubric: 'services', service: 'accounts' };
+  const all = e.kind === 'space' ? v.spaces : e.kind === 'rubric' ? v.spaces.flatMap(x => x.rubrics) : e.kind === 'service' ? v.spaces.flatMap(x => x.rubrics.flatMap(r => r.services)) : [];
+  const existing = CK[e.kind] && all.find(x => x.id === it.id);
+  if (existing) {
+    for (const c of it[CK[e.kind]]) if (!existing[CK[e.kind]].some(y => y.id === c.id)) existing[CK[e.kind]].push(c);
+    if (e.kind === 'service' && existing.name === 'Відновлений сервіс') Object.assign(existing, { name: it.name, icon: it.icon, url: it.url });
+    stamp(existing); dropTrash(e); await save(); return 'у «' + existing.name + '»';
+  }
+  if (e.kind === 'space') { v.spaces.push(it); stamp(v); where = 'на головний екран'; }
+  else if (e.kind === 'rubric') { const s = v.spaces.find(x => x.id === e.from.s) || v.spaces[0] || (v.spaces.push({ id: uid(), name: 'Відновлені', icon: symIcon('folder'), rubrics: [] }), v.spaces[0]); s.rubrics.push(it); stamp(s); where = 'у «' + s.name + '»'; }
+  else if (e.kind === 'service') {
+    let s = v.spaces.find(x => x.id === e.from.s), r = s && s.rubrics.find(x => x.id === e.from.r);
+    if (!r) [s, r] = firstRubric();
+    r.services.push(it); stamp(r); where = 'у «' + r.name + '»';
+  } else if (e.kind === 'account') {
+    let s = v.spaces.find(x => x.id === e.from.s), r = s && s.rubrics.find(x => x.id === e.from.r), x = r && r.services.find(y => y.id === e.from.v);
+    if (!x) {
+      for (const ss of v.spaces) for (const rr of ss.rubrics) for (const xx of rr.services) if (!x && xx.id === e.from.v) x = xx;
+    }
+    if (!x) {
+      if (!r) [s, r] = firstRubric();
+      x = Object.assign({ id: e.from.v || uid(), accounts: [] }, e.from.svc || { name: 'Відновлений сервіс' }); x.u = Date.now(); r.services.push(x); stamp(r);
+    }
+    x.accounts.push(it); stamp(x); where = 'у «' + x.name + '»';
+  }
+  dropTrash(e); await save(); return where;
+}
+function openTrash() {
+  const v = S.vault; purgeOld(v);
+  const list = (v.trash || []).slice().sort((a, b) => b.t - a.t);
+  const KIND = { space: 'Простір', rubric: 'Рубрика', service: 'Сервіс', account: 'Акаунт' };
+  const days = e => Math.max(1, Math.ceil((e.t + KEEP_MS - Date.now()) / 864e5));
+  const title = e => e.kind === 'account' ? ((e.from.svc && e.from.svc.name) || 'Акаунт') + (e.item.label ? ' · ' + e.item.label : '') + (accHint(e.item) ? ' · ' + accHint(e.item) : '') : e.item.name;
+  const ic = e => e.kind === 'account' ? (e.item.icon || (e.from.svc && e.from.svc.icon)) : e.item.icon;
+  const rows = list.map(e => h('div', { class: 'trow' }, iconEl(ic(e), title(e), 'sm'),
+    h('div', { class: 'grow' }, h('div', { class: 'tt' }, title(e)), h('div', { class: 'ss' }, KIND[e.kind] + (e.from.path ? ' · ' + e.from.path : '') + ' · ще ' + days(e) + ' ' + plural(days(e), 'день', 'дні', 'днів'))),
+    h('button', { class: 'btn tinted small', onclick: async () => { const w = await restoreTrash(e); closeAll(); render(); toast('Відновлено ' + w); } }, 'Відновити'),
+    h('button', { class: 'ib', title: 'Видалити назавжди', style: 'color:var(--danger)', onclick: async () => {
+      if (!(await confirmBox('Видалити «' + title(e) + '» назавжди? Це не можна скасувати.', 'Видалити назавжди'))) return;
+      dropTrash(e); await save(); closeAll(); openTrash();
+    } }, icon('trash'))));
+  openModal([h('h2', null, h('span', { class: 'sp' }, 'Нещодавно видалені'), h('button', { class: 'ib', onclick: closeModal }, icon('close'))),
+    list.length ? h('div', { class: 'group' }, rows) : h('div', { class: 'empty' }, 'Тут порожньо. Видалене зберігається тут 60 днів.'),
+    list.length ? h('p', { class: 'note' }, 'Видалене зберігається 60 днів, потім зникає назавжди. Старі паролі шукай в історії змін самого акаунта.') : null,
+    list.length ? h('div', { class: 'actions' }, h('button', { class: 'btn danger', onclick: async () => {
+      if (!(await confirmBox('Очистити «Нещодавно видалені»? Усе зникне назавжди.', 'Очистити'))) return;
+      for (const e of list) dropTrash(e); await save(); closeAll(); toast('Очищено');
+    } }, 'Очистити все')) : null]);
 }
 function findAccount(id) {
   for (const s of S.vault.spaces) for (const r of s.rubrics) for (const v of r.services) for (const a of v.accounts) if (a.id === id) return { s, r, v, a };
@@ -998,8 +1077,9 @@ function editNode(type, node, sp, rb) {
   const del = async () => {
     const cnt = type === 'space' ? node.rubrics.reduce((a, r) => a + r.services.length, 0) : type === 'rubric' ? node.services.length : node.accounts.length;
     const what = type === 'service' ? cnt + ' ' + plural(cnt, 'акаунт', 'акаунти', 'акаунтів') : cnt + ' ' + plural(cnt, 'сервіс', 'сервіси', 'сервісів');
-    if (!(await confirmBox(`Видалити «${node.name}»?` + (cnt ? ` Усередині ${what}, вони теж зникнуть назавжди.` : '')))) return;
-    list.splice(list.indexOf(node), 1); tomb(parentOf().id || 'root', node.id); stamp(parentOf()); await save(); closeAll(); render(); toast('Видалено');
+    if (!(await confirmBox(`Видалити «${node.name}»?` + (cnt ? ` Разом з ним ${what}.` : '') + ' Відновити можна протягом 60 днів у «Нещодавно видалених».'))) return;
+    toTrash(type, node, { s: sp && sp.id, r: rb && rb.id, path: type === 'rubric' ? sp.name : type === 'service' ? sp.name + ' › ' + rb.name : '' });
+    list.splice(list.indexOf(node), 1); tomb(parentOf().id || 'root', node.id); stamp(parentOf()); await save(); closeAll(); render(); toast('Переміщено в «Нещодавно видалені»');
   };
   const saveBtn = h('button', { class: 'btn primary', onclick: doSave }, isNew ? 'Створити' : 'Зберегти');
   name.addEventListener('keydown', e => e.key === 'Enter' && doSave());
@@ -1093,15 +1173,26 @@ function editAccount(sv, ac, isNew, onCreate) {
     if (iconState.touched) { if (iconState.icon) draft.icon = iconState.icon; else delete draft.icon; }
     draft.updated = Date.now();
     draft.u = Date.now();
+    // старі значення змінених і видалених полів зберігаємо 60 днів
+    const now = Date.now(), hist = (ac.history || []).slice();
+    for (const f of ac.fields || []) {
+      if (f.kind === 'via' || !f.value) continue;
+      const nf = draft.fields.find(x => x.id === f.id);
+      if (!nf || nf.value !== f.value) hist.push({ id: uid(), name: f.name, kind: f.kind, value: f.value, t: now, removed: !nf });
+    }
+    draft.history = hist.filter(x => now - x.t < KEEP_MS).slice(-60);
+    if (!draft.history.length) delete draft.history;
     Object.assign(ac, draft);
     if (isNew && onCreate) { closeModal(); await onCreate(); return; }
     await save(); closeModal(); render(); toast('Збережено');
   };
   const del = async () => {
-    if (!(await confirmBox('Видалити цей акаунт з усіма даними?'))) return;
+    if (!(await confirmBox('Видалити цей акаунт? Відновити можна протягом 60 днів у «Нещодавно видалених».'))) return;
+    const loc = findAccount(ac.id);
+    toTrash('account', ac, { s: loc && loc.s.id, r: loc && loc.r.id, v: sv.id, path: loc ? loc.s.name + ' › ' + loc.r.name + ' › ' + sv.name : sv.name, svc: { name: sv.name, icon: sv.icon, url: sv.url } });
     sv.accounts.splice(sv.accounts.indexOf(ac), 1); tomb(sv.id, ac.id); stamp(sv); await save(); closeAll();
     const p = S.path.slice(0, 3);
-    go(sv.accounts.length === 1 ? [...p, sv.accounts[0].id] : sv.accounts.length ? p : p.slice(0, 2), true); toast('Видалено');
+    go(sv.accounts.length === 1 ? [...p, sv.accounts[0].id] : sv.accounts.length ? p : p.slice(0, 2), true); toast('Переміщено в «Нещодавно видалені»');
   };
   const cancel = () => {
     closeModal();
@@ -1165,7 +1256,8 @@ function openMenu() {
       h('label', { class: 'mitem' }, mi('timer', '#ff9500'), h('span', { class: 'g' }, 'Автоблокування'), sel),
       h('button', { class: 'mitem', onclick: () => { closeModal(); exportBackup(); } }, mi('save', '#34c759'), h('span', { class: 'g' }, 'Зберегти копію у файл')),
       h('button', { class: 'mitem', onclick: () => { closeModal(); restoreFromFile(); } }, mi('load', '#30b0c7'), h('span', { class: 'g' }, 'Відновити з файлу')),
-      h('button', { class: 'mitem', onclick: () => { closeModal(); changeCode(); } }, mi('key', '#ffcc00'), h('span', { class: 'g' }, 'Змінити код доступу'))),
+      h('button', { class: 'mitem', onclick: () => { closeModal(); changeCode(); } }, mi('key', '#ffcc00'), h('span', { class: 'g' }, 'Змінити код доступу')),
+      h('button', { class: 'mitem', onclick: () => { closeModal(); openTrash(); } }, mi('trash', '#ff3b30'), h('span', { class: 'g' }, 'Нещодавно видалені'), h('span', { class: 'mval' }, String(((S.vault.trash || []).filter(e => Date.now() - e.t < KEEP_MS)).length || '')))),
     h('p', { class: 'note' }, (Sync.cfg ? 'Дані синхронізуються з твоїм приватним сховищем GitHub у зашифрованому вигляді. Копія у файл — запасний варіант.' : 'Зараз дані тільки на цьому пристрої. Підключи хмару або регулярно зберігай копію у файл.') +
       (lb ? ' Остання копія: ' + new Date(lb).toLocaleDateString('uk-UA') + '.' : '')),
     h('p', { class: 'note' }, 'Версія ' + APP_VERSION + ' · Пошук: клавіша / або Ctrl+K'),
@@ -1318,11 +1410,14 @@ function mergeVaults(a, b) {
   out.meta = Object.assign({}, b.meta || {}, a.meta || {});
   const lb = Math.max((a.meta && a.meta.lastBackup) || 0, (b.meta && b.meta.lastBackup) || 0); if (lb) out.meta.lastBackup = lb;
   out.spaces = mergeList('root', a.spaces, b.spaces, na === a, del, 1);
+  const tr = new Map(); for (const e of [...(a.trash || []), ...(b.trash || [])]) if (!del['trash/' + e.id]) tr.set(e.id, e);
+  out.trash = [...tr.values()];
   return out;
 }
 // злиття даних з двох незалежних сховищ (різні пристрої до підключення хмари): однакові назви = одне ціле
 function mergeForeign(base, extra) {
   const out = clone(base), t = Date.now(), key = x => (x.name || '').trim().toLowerCase();
+  out.trash = [...(base.trash || []), ...(extra.trash || [])];
   for (const lsp of extra.spaces) {
     let tsp = out.spaces.find(x => key(x) === key(lsp));
     if (!tsp) { out.spaces.push(Object.assign(clone(lsp), { u: t })); out.u = t; continue; }
