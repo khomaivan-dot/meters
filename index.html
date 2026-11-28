@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Лічильники</title>
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#f3f3f0" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#141517" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Лічильники">
@@ -16,167 +16,202 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23237a8c'/%3E%3Cpath d='M14 42a18 18 0 0 1 36 0' fill='none' stroke='%23fff' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M32 42l9-12' stroke='%23ffd166' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='42' r='4' fill='%23fff'/%3E%3C/svg%3E">
 <style>
+/* iOS-подібний дизайн: системний шрифт, згруповані списки, іконки-«сквіркли», напівпрозора навігація */
 :root{
-  --bg:#f3f3f0; --card:#ffffff; --card2:#f8f8f6; --text:#1b1c1e; --muted:#6f7175; --line:#e3e3de;
-  --accent:#237a8c; --accent-soft:#e3f0f2; --danger:#c8423a; --danger-soft:#fbe9e7; --ok:#2f8a4d;
-  --shadow:0 1px 2px rgba(0,0,0,.04),0 4px 14px rgba(0,0,0,.04);
-  --r:20px;
+  --bg:#f2f2f7; --card:#ffffff; --card2:#f2f2f7; --fill:rgba(120,120,128,.12); --text:#000; --muted:rgba(60,60,67,.6); --line:rgba(60,60,67,.18);
+  --accent:#007aff; --accent-soft:rgba(0,122,255,.12); --danger:#ff3b30; --danger-soft:rgba(255,59,48,.12); --ok:#34c759; --warn:#ff9500;
+  --navbg:rgba(242,242,247,.82); --ishadow:0 1px 2px rgba(0,0,0,.08),0 3px 10px rgba(0,0,0,.08);
   color-scheme:light dark;
 }
 @media (prefers-color-scheme:dark){:root{
-  --bg:#141517; --card:#1f2023; --card2:#26272b; --text:#ececec; --muted:#9a9ca1; --line:#2e2f33;
-  --accent:#5fb5c6; --accent-soft:#1c3338; --danger:#ef6b62; --danger-soft:#3a1f1d; --ok:#5cc47e;
-  --shadow:none;
+  --bg:#000; --card:#1c1c1e; --card2:#2c2c2e; --fill:rgba(120,120,128,.24); --text:#fff; --muted:rgba(235,235,245,.6); --line:rgba(84,84,88,.6);
+  --accent:#0a84ff; --accent-soft:rgba(10,132,255,.18); --danger:#ff453a; --danger-soft:rgba(255,69,58,.18); --ok:#30d158; --warn:#ff9f0a;
+  --navbg:rgba(0,0,0,.72); --ishadow:none;
 }}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--text)}
-body{font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;min-height:100vh;
-  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-body.veil #app{filter:blur(22px);opacity:.3}
+body{font:17px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;min-height:100vh;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+body.veil #app{filter:blur(24px);opacity:.25}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 input,select,textarea{font:inherit;color:inherit}
 .i{display:inline-grid;place-items:center;line-height:0}
-.i svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#app{max-width:980px;margin:0 auto;padding:0 16px 48px}
+.i svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#app{max-width:960px;margin:0 auto;padding:0 16px 60px}
 
-/* header */
-.top{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;gap:6px;padding:12px 0 10px}
-.top .titles{flex:1;min-width:0}
-.top h1{font-size:22px;font-weight:650;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}
-.crumb{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ib{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;flex:none}
-.ib:hover{background:var(--card)}
-.ib.on{background:var(--accent);color:#fff}
-.pill{height:38px;padding:0 14px;border-radius:12px;background:var(--accent);color:#fff;font-weight:600;font-size:15px}
-
-.hint{font-size:14px;color:var(--muted);margin:2px 0 12px}
-.banner{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:0 0 14px;font-size:14px}
+/* navigation bar */
+.nav{position:sticky;top:0;z-index:5;margin:0 -16px;padding:calc(env(safe-area-inset-top) + 6px) 8px 6px;display:flex;align-items:center;gap:2px;min-height:44px;
+  background:var(--bg);transition:background .2s}
+.nav.scrolled{background:var(--navbg);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 .5px 0 var(--line)}
+.backbtn{display:flex;align-items:center;gap:0;color:var(--accent);font-size:17px;height:44px;padding:0 6px 0 0;max-width:38%;flex:none}
+.backbtn .i svg{width:26px;height:26px;stroke-width:2.4}
+.backbtn span.t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.navtitle{flex:1;min-width:0;text-align:center;font-weight:600;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .15s}
+.nav.scrolled .navtitle,.nav.always .navtitle{opacity:1}
+.navright{display:flex;align-items:center;gap:2px;flex:none}
+.ib{width:42px;height:42px;border-radius:21px;display:grid;place-items:center;flex:none;color:var(--accent)}
+@media (hover:hover){.ib:hover{background:var(--fill)}}
+.pill{height:34px;padding:0 14px;border-radius:17px;background:var(--accent);color:#fff;font-weight:600;font-size:15px}
+.large{font-size:34px;font-weight:700;letter-spacing:.01em;margin:2px 0 0;line-height:1.15;word-break:break-word}
+.crumb{font-size:15px;color:var(--muted);margin-top:2px}
+.head{margin:0 0 18px}
+.hint{font-size:15px;color:var(--muted);margin:-8px 0 14px}
+.banner{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:12px;padding:12px 16px;margin:0 0 18px;font-size:15px}
 .banner span{flex:1;color:var(--muted)}
 .banner button{color:var(--accent);font-weight:600}
 
-/* tiles */
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px}
-@media (min-width:640px){.grid{grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:16px}}
-.tile{position:relative;aspect-ratio:1/1;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:10px;text-align:center;transition:transform .08s}
-.tile:active{transform:scale(.97)}
-@media (hover:hover){.tile:hover{border-color:var(--accent)}}
-.tile .name{font-size:15px;font-weight:550;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
-.tile .sub{font-size:12px;color:var(--muted);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:-5px}
-.tile.add{background:transparent;border-style:dashed;box-shadow:none;color:var(--muted)}
-.tile.add .i svg{width:30px;height:30px}
-.tile .badge{position:absolute;top:7px;right:7px;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center}
-.tile .badge svg{width:15px;height:15px}
-.editing .tile:not(.add){border-color:var(--accent)}
+/* app-icon grid */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:20px 8px}
+@media (min-width:640px){.grid{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:26px 12px}}
+.tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:7px;padding:2px;text-align:center;min-width:0}
+.tile .ico{transition:transform .12s, filter .12s}
+.tile:active .ico{transform:scale(.92);filter:brightness(.9)}
+@media (hover:hover){.tile:hover .ico{transform:translateY(-2px)}}
+.tile .name{font-size:13px;font-weight:500;line-height:1.2;max-width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+@media (min-width:640px){.tile .name{font-size:14px}}
+.tile .sub{font-size:11.5px;color:var(--muted);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:-4px}
+.tile.add .ico{background:transparent;box-shadow:none;border:1.5px dashed var(--line);color:var(--muted)}
+.tile.add .name{color:var(--muted)}
+.tile .badge{position:absolute;top:-4px;left:calc(50% - 40px);width:24px;height:24px;border-radius:50%;background:var(--card2);color:var(--text);display:grid;place-items:center;box-shadow:0 1px 4px rgba(0,0,0,.25);z-index:1}
+@media (min-width:640px){.tile .badge{left:calc(50% - 46px)}}
+.tile .badge svg{width:13px;height:13px;stroke-width:2.4}
+.editing .tile:not(.add) .ico{animation:jiggle .28s ease-in-out infinite alternate}
+.editing .tile:nth-child(2n) .ico{animation-delay:-.14s}
+@keyframes jiggle{from{transform:rotate(-2.2deg)}to{transform:rotate(2.2deg)}}
+@media (prefers-reduced-motion:reduce){.editing .tile .ico{animation:none}}
 
-.ico{width:56px;height:56px;border-radius:15px;display:grid;place-items:center;font-size:36px;line-height:1;overflow:hidden;flex:none}
-.ico img{width:100%;height:100%;object-fit:contain}
-.ico.letter{color:#fff;font-weight:650;font-size:25px}
-.ico.sm{width:40px;height:40px;border-radius:11px;font-size:26px}
-.ico.sm.letter{font-size:18px}
-.ico.lg{width:72px;height:72px;border-radius:19px;font-size:46px}
-.ico.lg.letter{font-size:32px}
+/* icon squircle */
+.ico{--s:64px;width:var(--s);height:var(--s);border-radius:calc(var(--s) * .2237);display:grid;place-items:center;overflow:hidden;flex:none;
+  background:var(--card);box-shadow:var(--ishadow);font-size:calc(var(--s) * .56);line-height:1;position:relative}
+@media (min-width:640px){.grid .ico{--s:80px}}
+.ico img{width:100%;height:100%;object-fit:cover;display:block}
+.ico.sym,.ico.letter{background:var(--c);background-image:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 55%,rgba(0,0,0,.06));color:#fff}
+.ico.sym svg{width:58%;height:58%;fill:none;stroke:#fff;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ico.letter{font-weight:600;font-size:calc(var(--s) * .44)}
+.ico.emoji{background:var(--card)}
+.ico.xs{--s:30px}.ico.sm{--s:40px}.ico.md{--s:52px}.ico.lg{--s:92px}
+.tile.add .ico .i svg{width:calc(var(--s) * .38);height:calc(var(--s) * .38);stroke-width:1.6}
 
-.empty{color:var(--muted);text-align:center;padding:28px 10px 8px;font-size:15px}
+.empty{color:var(--muted);text-align:center;padding:30px 10px 8px;font-size:15px}
 
 /* account view */
-.acc-head{display:flex;align-items:center;gap:14px;margin:6px 0 16px}
-.acc-head .t{font-size:20px;font-weight:650}
-.acc-head .s{color:var(--muted);font-size:14px}
-.acc-head .grow{flex:1;min-width:0}
-.card{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:var(--shadow)}
-.frow{display:flex;align-items:center;gap:6px;padding:12px 8px 12px 16px;border-top:1px solid var(--line);min-height:64px}
-.frow:first-child{border-top:0}
+.acc-head{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;margin:4px 0 22px}
+.acc-head .t{font-size:24px;font-weight:700;margin-top:8px;line-height:1.2}
+.acc-head .s{color:var(--accent);font-size:15px;text-decoration:none}
+.acc-head .s2{color:var(--muted);font-size:15px}
+.group{background:var(--card);border-radius:12px;overflow:hidden}
+.glabel{font-size:13px;color:var(--muted);text-transform:none;margin:0 16px 7px}
+.frow{display:flex;align-items:center;gap:2px;padding:9px 6px 9px 16px;min-height:62px;position:relative}
+.frow+.frow::before{content:'';position:absolute;top:0;left:16px;right:0;height:.5px;background:var(--line)}
 .frow .main{flex:1;min-width:0;cursor:pointer}
-.flabel{font-size:13px;color:var(--muted);margin-bottom:2px}
-.fval{font-size:18px;word-break:break-word;white-space:pre-wrap}
-.fval.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:17px;letter-spacing:.02em}
-.fval.dots{letter-spacing:.15em}
-.fval.emptyv{color:var(--muted);font-size:15px}
-.frow .ib{color:var(--muted)}
-.frow .ib:hover{color:var(--text);background:var(--card2)}
-.actions{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
-.btn{height:46px;padding:0 18px;border-radius:13px;background:var(--card);border:1px solid var(--line);font-weight:600;font-size:15px;display:inline-flex;align-items:center;gap:8px;justify-content:center}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-.btn.danger{color:var(--danger);background:var(--danger-soft);border-color:transparent}
-.btn.ghost{background:transparent;border-color:transparent;color:var(--accent)}
+.flabel{font-size:13px;color:var(--muted);margin-bottom:1px}
+.fval{font-size:17px;word-break:break-word;white-space:pre-wrap}
+.fval.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:16px}
+.fval.dots{letter-spacing:.12em}
+.fval.emptyv{color:var(--muted)}
+.frow .ib{width:40px;height:40px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0;justify-content:center}
+.btn{height:50px;padding:0 20px;border-radius:12px;background:var(--fill);color:var(--accent);font-weight:600;font-size:17px;display:inline-flex;align-items:center;gap:8px;justify-content:center}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.tinted{background:var(--accent-soft);color:var(--accent)}
+.btn.danger{color:var(--danger);background:var(--danger-soft)}
+.btn.ghost{background:transparent;color:var(--accent);height:44px}
+.btn.small{height:36px;padding:0 14px;border-radius:18px;font-size:15px}
 .btn.wide{width:100%}
-.btn:disabled{opacity:.55}
-.btn .i svg{width:19px;height:19px}
+.btn:disabled{opacity:.5}
+.btn .i svg{width:20px;height:20px}
 
-/* overlay / sheets */
-.overlay{position:fixed;inset:0;z-index:50;background:rgba(10,12,14,.42);display:flex;align-items:flex-end;justify-content:center;animation:fade .12s}
+/* sheets */
+.overlay{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center;animation:fade .15s}
 @media (min-width:640px){.overlay{align-items:center}}
-.sheet{background:var(--bg);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));animation:up .16s}
-@media (min-width:640px){.sheet{border-radius:22px}}
-.sheet.top-sheet{align-self:flex-start;margin-top:calc(env(safe-area-inset-top) + 10px);border-radius:22px}
+.sheet{background:var(--bg);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:14px 14px 0 0;padding:8px 16px calc(20px + env(safe-area-inset-bottom));animation:up .22s cubic-bezier(.2,.8,.2,1)}
+.sheet::before{content:'';display:block;width:36px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+@media (min-width:640px){.sheet{border-radius:14px;padding-top:16px}.sheet::before{display:none}}
+.sheet.top-sheet{border-radius:14px;margin-top:calc(env(safe-area-inset-top) + 8px)}
+.sheet.top-sheet::before{display:none}
 .overlay.at-top{align-items:flex-start}
 @keyframes fade{from{opacity:0}}
-@keyframes up{from{transform:translateY(24px);opacity:.6}}
-.sheet h2{font-size:19px;margin:0 0 14px;display:flex;align-items:center;gap:8px}
-.sheet h2 .sp{flex:1}
-.lbl{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px}
-.inp{width:100%;height:48px;border:1px solid var(--line);background:var(--card);border-radius:13px;padding:0 14px;font-size:16px;outline:none}
-textarea.inp{height:auto;min-height:80px;padding:12px 14px;resize:vertical}
-.inp:focus{border-color:var(--accent)}
+@keyframes up{from{transform:translateY(40px);opacity:.5}}
+.sheet h2{font-size:20px;font-weight:700;margin:0 0 14px;display:flex;align-items:center;gap:10px}
+.sheet h2 .sp{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sheet h2 .ib{color:var(--muted);background:var(--fill);width:30px;height:30px}
+.sheet h2 .ib svg{width:16px;height:16px;stroke-width:2.6}
+.lbl{display:block;font-size:13px;color:var(--muted);margin:16px 16px 7px}
+.inp{width:100%;height:46px;border:0;background:var(--card);border-radius:10px;padding:0 16px;font-size:17px;outline:none}
+textarea.inp{height:auto;min-height:84px;padding:12px 16px;resize:vertical}
+.inp:focus{box-shadow:0 0 0 2px var(--accent)}
 select.inp{appearance:none;-webkit-appearance:none}
 .row{display:flex;gap:10px;align-items:center}
-.row.end{justify-content:flex-end}
 .row.wrap{flex-wrap:wrap}
-.foot{display:flex;gap:10px;margin-top:20px}
+.foot{display:flex;gap:10px;margin-top:22px}
 .foot .btn{flex:1}
-.ctext{font-size:16px;margin:4px 0 18px}
+.ctext{font-size:17px;margin:4px 4px 18px}
 
-.emoji-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px;margin-top:8px}
-.emoji-grid button{height:44px;border-radius:11px;font-size:26px;background:var(--card);border:1px solid var(--line)}
-.emoji-grid button.sel{border-color:var(--accent);background:var(--accent-soft)}
-.icon-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.chip{height:36px;padding:0 13px;border-radius:18px;background:var(--card);border:1px solid var(--line);font-size:14px;font-weight:550}
-.chip:hover{border-color:var(--accent)}
+/* icon picker */
+.pick-top{display:flex;align-items:center;gap:16px;margin-top:4px}
+.colors{display:flex;flex-wrap:wrap;gap:10px;margin:14px 2px 0}
+.colors button{width:30px;height:30px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 2px rgba(0,0,0,.06)}
+.colors button.sel{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--c)}
+.glyphs{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:8px;margin-top:14px;background:var(--card);border-radius:12px;padding:10px}
+.glyphs button{height:46px;border-radius:10px;display:grid;place-items:center;color:var(--text)}
+.glyphs button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.glyphs button.sel{background:var(--c);color:#fff}
+.chip{height:34px;padding:0 14px;border-radius:17px;background:var(--fill);color:var(--accent);font-size:15px;font-weight:550;white-space:nowrap}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 
 /* field editor */
-.fe{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px;margin-bottom:10px}
-.fe .row{gap:6px}
-.fe .nm{height:40px;font-size:14px;border-radius:10px;flex:1;min-width:0}
-.fe select.inp{height:40px;font-size:14px;border-radius:10px;width:auto;flex:none;max-width:42%;padding:0 10px}
-.fe .val{margin-top:6px}
-.fe .ib{width:40px;height:40px;color:var(--muted)}
-.fe .valwrap{display:flex;gap:6px;align-items:flex-start;margin-top:6px}
-.fe .valwrap .inp{flex:1}
+.fe{background:var(--card);border-radius:12px;padding:8px;margin-bottom:10px}
+.fe .row{gap:4px}
+.fe .nm{height:38px;font-size:15px;background:var(--card2);flex:1;min-width:0;padding:0 12px}
+.fe select.inp{height:38px;font-size:15px;background:var(--card2);width:auto;flex:none;max-width:42%;padding:0 12px;color:var(--accent)}
+.fe .ib{width:38px;height:38px;color:var(--muted)}
+.fe .valwrap{display:flex;gap:4px;align-items:flex-start;margin-top:6px}
+.fe .valwrap .inp{flex:1;background:var(--card2)}
 
-/* menu list */
-.mlist{display:flex;flex-direction:column;gap:8px}
-.mitem{display:flex;align-items:center;gap:12px;height:54px;padding:0 16px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:16px;text-align:left}
-.mitem .i{color:var(--muted)}
-.mitem span.g{flex:1}
-.mitem select{border:0;background:transparent;font-size:15px;color:var(--accent);font-weight:600}
-.ib.cloud{position:relative}.ib.cloud::after{content:'';position:absolute;right:8px;bottom:9px;width:8px;height:8px;border-radius:50%;background:var(--ok);border:2px solid var(--bg)}
-.ib.cloud.busy::after{background:var(--accent)}.ib.cloud.dirty::after{background:#d9a21b}.ib.cloud.err::after{background:var(--danger)}
-.mval{font-size:14px;color:var(--muted);max-width:60%;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.steps{margin:6px 0 4px;padding-left:20px;font-size:14px;line-height:1.5}.steps li{margin-bottom:4px}
-.note{font-size:13px;color:var(--muted);margin:14px 2px 0;line-height:1.45}
+/* grouped menu like iOS Settings */
+.mlist{background:var(--card);border-radius:12px;overflow:hidden}
+.mitem{display:flex;align-items:center;gap:14px;min-height:50px;padding:0 16px;font-size:17px;text-align:left;width:100%;position:relative;color:var(--text)}
+.mitem+.mitem::before{content:'';position:absolute;top:0;left:60px;right:0;height:.5px;background:var(--line)}
+.mitem span.g{flex:1;min-width:0;padding:13px 0}
+.mitem .mi{width:30px;height:30px;border-radius:7px;display:grid;place-items:center;color:#fff;background:var(--c);flex:none}
+.mitem .mi svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mitem select{border:0;background:transparent;font-size:17px;color:var(--muted);text-align:right}
+.mitem.danger{color:var(--danger)}
+.mval{font-size:16px;color:var(--muted);max-width:55%;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stack{display:flex;flex-direction:column;gap:10px}
+.note{font-size:13px;color:var(--muted);margin:10px 16px 0;line-height:1.45}
+.steps{margin:6px 0 4px;padding-left:22px;font-size:15px;line-height:1.5;color:var(--muted)}.steps li{margin-bottom:4px}.steps b{color:var(--text);font-weight:600}
+.ib.cloud{position:relative}.ib.cloud::after{content:'';position:absolute;right:7px;bottom:9px;width:8px;height:8px;border-radius:50%;background:var(--ok);border:2px solid var(--bg)}
+.ib.cloud.busy::after{background:var(--accent)}.ib.cloud.dirty::after{background:var(--warn)}.ib.cloud.err::after{background:var(--danger)}
 
 /* search */
-.sres{display:flex;flex-direction:column;gap:6px;margin-top:12px;max-height:60vh;overflow:auto}
-.sitem{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:14px;background:var(--card);border:1px solid var(--line);text-align:left}
-.sitem.act{border-color:var(--accent)}
-.sitem .tt{font-weight:600}
-.sitem .ss{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sbar{display:flex;align-items:center;gap:8px}
+.sfield{flex:1;display:flex;align-items:center;gap:6px;background:var(--fill);border-radius:10px;padding:0 10px;height:40px;color:var(--muted)}
+.sfield .i svg{width:18px;height:18px}
+.sfield input{flex:1;border:0;background:transparent;outline:none;font-size:17px;color:var(--text);min-width:0}
+.scancel{color:var(--accent);font-size:17px;padding:0 4px}
+.sres{margin-top:12px;max-height:62vh;overflow:auto;background:var(--card);border-radius:12px}
+.sres:empty{display:none}
+.sitem{display:flex;align-items:center;gap:12px;padding:8px 14px;text-align:left;width:100%;position:relative}
+.sitem+.sitem::before{content:'';position:absolute;top:0;left:66px;right:0;height:.5px;background:var(--line)}
+.sitem.act{background:var(--fill)}
+.sitem .tt{font-weight:500}
+.sitem .ss{font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sitem .grow{flex:1;min-width:0}
+.sres .empty{padding:18px}
 
 /* lock */
-.lock{min-height:92vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;max-width:380px;margin:0 auto;text-align:center}
-.lock h1{margin:6px 0 0;font-size:26px}
-.lock p{color:var(--muted);margin:0 0 6px;font-size:15px}
-.lock .inp{text-align:center;font-size:18px;height:54px}
+.lock{min-height:92vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;max-width:360px;margin:0 auto;text-align:center;padding-top:env(safe-area-inset-top)}
+.lock h1{margin:10px 0 0;font-size:28px;font-weight:700}
+.lock p{color:var(--muted);margin:0 0 8px;font-size:15px}
+.lock .inp{text-align:center;font-size:19px;height:52px;border-radius:12px}
 .lock .btn{height:52px}
-.err{color:var(--danger);font-size:14px;min-height:20px}
+.err{color:var(--danger);font-size:15px;min-height:20px}
 .shake{animation:shake .35s}
 @keyframes shake{25%{transform:translateX(-8px)}50%{transform:translateX(7px)}75%{transform:translateX(-4px)}}
 
-.toast{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1b1c1e;color:#fff;padding:11px 18px;border-radius:14px;font-size:15px;z-index:99;box-shadow:0 6px 24px rgba(0,0,0,.25);animation:up .15s;max-width:88vw}
-@media (prefers-color-scheme:dark){.toast{background:#ececec;color:#141517}}
+.toast{position:fixed;left:50%;bottom:calc(30px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(30,30,32,.92);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;padding:12px 20px;border-radius:22px;font-size:15px;font-weight:500;z-index:99;animation:up .2s;max-width:88vw}
+@media (prefers-color-scheme:dark){.toast{background:rgba(235,235,245,.92);color:#000}}
 .hidden{display:none!important}
 </style>
 </head>
@@ -184,7 +219,7 @@ select.inp{appearance:none;-webkit-appearance:none}
 <div id="app"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.2.0';
+const APP_VERSION = '0.3.0';
 const KDF_ITER = 600000;
 
 /* ---------- helpers ---------- */
@@ -230,7 +265,83 @@ const ICONS = {
   phone: SV('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1.5 1.5 0 0 1-1.6 1.5A16 16 0 0 1 3.5 5.6 1.5 1.5 0 0 1 5 4z"/>'),
 };
 const icon = (n) => h('span', { class: 'i', html: ICONS[n] });
-const gaugeSVG = '<svg viewBox="0 0 64 64" width="76" height="76"><rect width="64" height="64" rx="15" fill="#237a8c"/><path d="M14 42a18 18 0 0 1 36 0" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M32 42l9-12" stroke="#ffd166" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="42" r="4" fill="#fff"/></svg>';
+const mi = (n, c) => h('span', { class: 'mi', style: '--c:' + c, html: ICONS[n] });
+const gaugeSVG = '<svg viewBox="0 0 64 64" width="92" height="92" style="border-radius:21px;box-shadow:0 4px 16px rgba(0,0,0,.18)"><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3aa0b4"/><stop offset="1" stop-color="#1d6676"/></linearGradient></defs><rect width="64" height="64" fill="url(#lg)"/><path d="M15 41a17 17 0 0 1 34 0" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/><path d="M32 41l8-11" stroke="#ffd166" stroke-width="4.5" stroke-linecap="round"/><circle cx="32" cy="41" r="3.6" fill="#fff"/></svg>';
+
+/* набір однотонних значків у стилі iOS (власні контури, 24×24) */
+const C = (cx, cy, r) => `<circle cx="${cx}" cy="${cy}" r="${r}"/>`;
+const R = (x, y, w, hh, rx) => `<rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="${rx}"/>`;
+const P = d => `<path d="${d}"/>`;
+const GLYPHS = {
+  home: P('M3.5 11 12 4l8.5 7M6 9.5V20h12V9.5M10 20v-5h4v5'),
+  briefcase: R(3, 7.5, 18, 12, 2) + P('M8.5 7.5v-2A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5v2M3 13h18'),
+  people: C(9, 8.5, 3) + P('M3.5 19a5.5 5.5 0 0 1 11 0') + C(16.5, 9, 2.5) + P('M15.8 14.1A4.5 4.5 0 0 1 20.5 19'),
+  user: C(12, 8, 4) + P('M4.5 20a7.5 7.5 0 0 1 15 0'),
+  star: P('M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z'),
+  heart: P('M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z'),
+  mail: R(3, 5.5, 18, 13, 2) + P('M3.5 7l8.5 6 8.5-6'),
+  at: C(12, 12, 3.5) + P('M15.5 12v1.5a2.5 2.5 0 0 0 5 0V12a8.5 8.5 0 1 0-3.3 6.7'),
+  chat: P('M4 5.5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H9l-4.5 3.5v-3.5H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z'),
+  phone: P('M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1.5 1.5 0 0 1-1.6 1.5A16 16 0 0 1 3.5 5.6 1.5 1.5 0 0 1 5 4z'),
+  sim: P('M7 3.5h7l4 4v13H7z') + R(9.5, 11.5, 6, 6, 1),
+  mobile: R(7, 2.5, 10, 19, 2.5) + P('M11 18.5h2'),
+  laptop: R(5, 5, 14, 10, 1.5) + P('M3 18.5h18'),
+  server: R(4, 4, 16, 7, 1.5) + R(4, 13, 16, 7, 1.5) + P('M8 7.5h.01M8 16.5h.01'),
+  code: P('M8.5 7.5 4 12l4.5 4.5M15.5 7.5 20 12l-4.5 4.5M13.5 5l-3 14'),
+  globe: C(12, 12, 8.5) + P('M3.5 12h17M12 3.5c2.5 2.6 3.7 5.5 3.7 8.5s-1.2 5.9-3.7 8.5c-2.5-2.6-3.7-5.5-3.7-8.5s1.2-5.9 3.7-8.5z'),
+  cloud: P('M7 18.5h10.5a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.6 9.1 4.7 4.7 0 0 0 7 18.5z'),
+  bank: P('M3 9.5 12 4l9 5.5M4.5 9.5h15M6 12v5M10 12v5M14 12v5M18 12v5M3.5 20h17'),
+  card: R(2.5, 5.5, 19, 13, 2) + P('M2.5 10h19M6 15h4'),
+  wallet: P('M4 7.5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2h11') + P('M16 13.5h.01'),
+  coin: C(12, 12, 8.5) + P('M14.5 9.2c-.5-.8-1.5-1.2-2.5-1.2-1.4 0-2.5.8-2.5 1.9 0 2.6 5 1.4 5 4.1 0 1.1-1.1 2-2.5 2-1.1 0-2-.4-2.6-1.2M12 6.5V8M12 16v1.5'),
+  chart: P('M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6'),
+  receipt: P('M6 3.5h12v17l-2-1.3-2 1.3-2-1.3-2 1.3-2-1.3-2 1.3zM9 8h6M9 11.5h6M9 15h3.5'),
+  cart: P('M3 4h2.5l2.2 10.5h10.5L20.5 7H6.6') + C(9.5, 18.5, 1.3) + C(17, 18.5, 1.3),
+  bag: P('M5 8h14l-1 12H6zM9 8V6.5a3 3 0 0 1 6 0V8'),
+  box: P('M3.5 7.5 12 3.5l8.5 4v9L12 20.5l-8.5-4zM3.5 7.5l8.5 4 8.5-4M12 11.5v9'),
+  truck: P('M2.5 6.5h11v10h-11zM13.5 10h4l3 3v3.5h-7') + C(6.5, 17.5, 1.8) + C(17, 17.5, 1.8),
+  gift: R(3.5, 8, 17, 4, 1) + P('M5 12v8h14v-8M12 8v12M12 8S10.5 4 8.5 4.5 7 8 12 8zm0 0s1.5-4 3.5-3.5S17 8 12 8z'),
+  megaphone: P('M4 10v4h3l7 4V6l-7 4zM17.5 9.5a3.5 3.5 0 0 1 0 5'),
+  video: R(3, 6.5, 12.5, 11, 2) + P('M15.5 10.5 21 7.5v9l-5.5-3'),
+  film: R(3.5, 5, 17, 14, 2) + P('M7.5 5v14M16.5 5v14M3.5 9.5h4M3.5 14.5h4M16.5 9.5h4M16.5 14.5h4'),
+  music: P('M9 17.5v-12l11-2v12') + C(6.5, 17.5, 2.5) + C(17.5, 15.5, 2.5),
+  camera: P('M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z') + C(12, 13, 3.5),
+  game: P('M7 8.5h10a4 4 0 0 1 4 4V14a3 3 0 0 1-5.4 1.8l-1.1-1.3h-5l-1.1 1.3A3 3 0 0 1 3 14v-1.5a4 4 0 0 1 4-4zM8 11v3M6.5 12.5h3M15.5 12h.01M17.5 13.5h.01'),
+  paint: P('M12 3.5a8.5 8.5 0 0 0 0 17c1.1 0 1.5-.8 1.5-1.5 0-1.3-1-1.5-1-2.5s.8-1.5 2-1.5h2a4 4 0 0 0 4-4c0-4.2-3.8-7.5-8.5-7.5zM7.5 12h.01M9.5 8h.01M14.5 8h.01'),
+  book: P('M4 5a1.5 1.5 0 0 1 1.5-1.5H11V20H5.5A1.5 1.5 0 0 1 4 18.5zM20 5a1.5 1.5 0 0 0-1.5-1.5H13V20h5.5a1.5 1.5 0 0 0 1.5-1.5z'),
+  cap: P('M2.5 9 12 4.5 21.5 9 12 13.5zM6.5 11v4.5c0 1.4 2.5 3 5.5 3s5.5-1.6 5.5-3V11M21.5 9v5'),
+  doc: P('M6.5 3.5h8l4 4v13h-12zM14.5 3.5v4h4M9 12h6M9 15.5h6'),
+  folder: P('M3.5 6.5A1.5 1.5 0 0 1 5 5h4.5l2 2H19a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z'),
+  calendar: R(3.5, 5, 17, 15.5, 2) + P('M3.5 9.5h17M8 3v4M16 3v4'),
+  bell: P('M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0'),
+  health: P('M9 3.5h6V9h5.5v6H15v5.5H9V15H3.5V9H9z'),
+  food: P('M7 3.5v17M4.5 3.5v5a2.5 2.5 0 0 0 5 0v-5M16.5 20.5v-17c-2 1-3 3.5-3 6.5v3.5h3'),
+  car: P('M4 16.5V12l2-5h12l2 5v4.5zM4 12h16') + C(7.5, 16.5, 1.8) + C(16.5, 16.5, 1.8),
+  plane: P('M21 3.5 3 11l7 2.5 2.5 7zM10 13.5l11-10'),
+  bed: P('M3 18.5V6M3 14h18v4.5M21 14v-2.5a3 3 0 0 0-3-3h-7V14') + C(7, 11, 1.8),
+  pin: P('M12 21s6.5-6 6.5-11.5a6.5 6.5 0 0 0-13 0C5.5 15 12 21 12 21z') + C(12, 9.5, 2.3),
+  building: P('M5 20.5v-16h9v16M14 9.5h5v11M3.5 20.5h17M8 8h3M8 11.5h3M8 15h3'),
+  wrench: P('M14.5 4a4.5 4.5 0 0 0-4.3 5.9L4 16.1 7.9 20l6.2-6.2A4.5 4.5 0 0 0 20 9.5l-2.7 2.7-3-.5-.5-3L16.5 6a4.5 4.5 0 0 0-2-2z'),
+  shield: P('M12 3.5 19.5 6v6c0 4.3-3.2 7.4-7.5 8.5-4.3-1.1-7.5-4.2-7.5-8.5V6z'),
+  key: C(8, 14, 4) + P('M11 11l8-8M16 6l3 3'),
+  lock: R(5, 11, 14, 9, 2) + P('M8 11V8a4 4 0 0 1 8 0v3'),
+  bolt: P('M13 3 5 13.5h6L10.5 21 19 10.5h-6z'),
+  flame: P('M12 21c-3.6 0-6-2.5-6-5.8 0-4 4-5.7 4.5-10.2 2.8 1.6 4.4 4.2 4.2 7 1-.5 1.7-1.5 2-2.6 1.2 1.3 1.3 3 1.3 4.2C18 18.6 15.6 21 12 21z'),
+  sparkle: P('M12 3.5l1.8 5.2 5.2 1.8-5.2 1.8-1.8 5.2-1.8-5.2L5 10.5l5.2-1.8z'),
+  leaf: P('M5 19c0-8 5-13.5 14.5-14-.3 9.5-6 14.5-14 14zM5 19l7-7'),
+  flag: P('M5 21V4M5 4.5h12l-2 4 2 4H5'),
+};
+const PALETTE = ['#007aff', '#34c759', '#ff9500', '#ff3b30', '#ff2d55', '#af52de', '#5856d6', '#30b0c7', '#00c7be', '#ffcc00', '#a2845e', '#8e8e93', '#1c1c1e'];
+const GLYPH_COLOR = { home: '#007aff', briefcase: '#a2845e', people: '#34c759', mail: '#007aff', bank: '#34c759', chat: '#ff2d55', star: '#ffcc00', folder: '#30b0c7', card: '#5856d6', wallet: '#ff9500', heart: '#ff3b30', game: '#af52de', shield: '#8e8e93' };
+const symIcon = (v, c) => ({ t: 'sym', v, c: c || GLYPH_COLOR[v] || '#007aff' });
+const EMOJI_MAP = { '🏠': 'home', '💼': 'briefcase', '🤝': 'people', '👤': 'user', '⭐': 'star', '🔒': 'lock', '✉️': 'mail', '📧': 'at', '🏦': 'bank', '💳': 'card', '💰': 'wallet', '🪙': 'coin', '📈': 'chart', '🛒': 'cart', '📦': 'box', '🧾': 'receipt', '📱': 'mobile', '📞': 'phone', '💻': 'laptop', '🖥️': 'laptop', '🌐': 'globe', '☁️': 'cloud', '💬': 'chat', '📷': 'camera', '🎮': 'game', '🎬': 'film', '🎵': 'music', '📚': 'book', '🎓': 'cap', '🏥': 'health', '🚗': 'car', '✈️': 'plane', '🏨': 'bed', '🍔': 'food', '🏢': 'building', '🔧': 'wrench', '🛡️': 'shield', '🔑': 'key', '📝': 'doc', '🗂️': 'folder', '🧩': 'code', '🎯': 'flag', '⚡': 'bolt', '🔥': 'flame', '❤️': 'heart', '🌍': 'globe', '🇺🇦': 'flag' };
+// старі емодзі-іконки → нові значки (один раз після відкриття)
+function migrateIcons(v) {
+  let changed = false;
+  const fix = n => { if (n.icon && n.icon.t === 'emoji' && EMOJI_MAP[n.icon.v]) { n.icon = symIcon(EMOJI_MAP[n.icon.v]); changed = true; } };
+  for (const s of v.spaces) { fix(s); for (const r of s.rubrics) { fix(r); for (const x of r.services) fix(x); } }
+  return changed;
+}
 
 function b64e(buf) { const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); }
 function b64d(str) { const s = atob(str); const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; }
@@ -303,17 +414,15 @@ const PRESETS = [
   ['Логін', 'text'], ['Пошта', 'email'], ['Пароль', 'secret'], ['Телефон', 'phone'], ['Резервна пошта', 'email'],
   ['Секретне слово', 'secret'], ['PIN', 'secret'], ['Посилання', 'link'], ['Нотатка', 'note'],
 ];
-const EMOJI = '💼 🏠 🤝 👤 ⭐ 🔒 ✉️ 📧 🏦 💳 💰 🪙 📈 🛒 📦 🧾 📱 📞 💻 🖥️ 🌐 ☁️ 💬 📷 🎮 🎬 🎵 📚 🎓 🏥 🚗 ✈️ 🏨 🍔 🏢 🔧 🛡️ 🔑 📝 🗂️ 🧩 🎯 ⚡ 🔥 ❤️ 🌍 🇺🇦'.split(' ');
-
 function newVault() {
-  const sp = (name, e, rubrics = []) => ({ id: uid(), name, icon: { t: 'emoji', v: e }, rubrics });
-  const rb = (name, e) => ({ id: uid(), name, icon: { t: 'emoji', v: e }, services: [] });
+  const sp = (name, g, rubrics = []) => ({ id: uid(), name, icon: symIcon(g), rubrics });
+  const rb = (name, g) => ({ id: uid(), name, icon: symIcon(g), services: [] });
   return {
     v: 1,
     spaces: [
-      sp('Особисте', '🏠', [rb('Пошти', '✉️'), rb('Банки', '🏦'), rb('Соцмережі', '💬')]),
-      sp('Робота', '💼'),
-      sp('Проєкт з другом', '🤝'),
+      sp('Особисте', 'home', [rb('Пошти', 'mail'), rb('Банки', 'bank'), rb('Соцмережі', 'chat')]),
+      sp('Робота', 'briefcase'),
+      sp('Проєкт з другом', 'people'),
     ],
     settings: { autolock: 5 },
     meta: { created: Date.now() },
@@ -341,13 +450,14 @@ function accLabel(sv, ac) { return ac.label || (sv.accounts.length > 1 ? 'Ака
 function accHint(ac) { const f = ac.fields.find(f => ['email', 'text', 'phone'].includes(f.kind) && f.value); return f ? f.value : ''; }
 
 /* ---------- navigation ---------- */
-function go(path, replace) { S.path = path; try { history[replace ? 'replaceState' : 'pushState']({ p: path }, ''); } catch (e) {} render(); }
+function go(path, replace) { S.path = path; try { history[replace ? 'replaceState' : 'pushState']({ p: path }, ''); } catch (e) {} render(); toTop(); }
+function toTop() { window.scrollTo(0, 0); requestAnimationFrame(() => window.scrollTo(0, 0)); }
 function back() { if (S.path.length) { try { history.back(); } catch (e) { go(S.path.slice(0, -1), true); } } }
 window.addEventListener('popstate', e => {
   if (!S.dek) return;
   if (S.modals.length) closeAll();
   S.path = (e.state && e.state.p) || [];
-  render();
+  render(); toTop();
 });
 function openService(sp, rb, sv) {
   if (sv.accounts.length === 1) go([sp.id, rb.id, sv.id, sv.accounts[0].id]);
@@ -355,21 +465,22 @@ function openService(sp, rb, sv) {
 }
 
 /* ---------- ui primitives ---------- */
-const COLORS = ['#237a8c', '#c0563f', '#6a5acd', '#2f8a4d', '#b8860b', '#c2185b', '#00838f', '#5d6d7e', '#8e44ad', '#d35400'];
+const COLORS = ['#007aff', '#34c759', '#ff9500', '#ff3b30', '#ff2d55', '#af52de', '#5856d6', '#30b0c7', '#00c7be', '#a2845e'];
 function iconEl(ic, name, size) {
   const cls = 'ico' + (size ? ' ' + size : '');
   if (ic && ic.t === 'img') return h('span', { class: cls }, h('img', { src: ic.v, alt: '' }));
-  if (ic && ic.t === 'emoji') return h('span', { class: cls }, ic.v);
+  if (ic && ic.t === 'sym' && GLYPHS[ic.v]) return h('span', { class: cls + ' sym', style: '--c:' + (ic.c || '#007aff'), html: SV(GLYPHS[ic.v]) });
+  if (ic && ic.t === 'emoji') return h('span', { class: cls + ' emoji' }, ic.v);
   const n = (name || '?').trim();
   let hsh = 0; for (const ch of n) hsh = (hsh * 31 + ch.codePointAt(0)) >>> 0;
-  return h('span', { class: cls + ' letter', style: 'background:' + COLORS[hsh % COLORS.length] }, (n[0] || '?').toUpperCase());
+  return h('span', { class: cls + ' letter', style: '--c:' + COLORS[hsh % COLORS.length] }, (n[0] || '?').toUpperCase());
 }
 function tile({ ic, name, sub, onOpen, onEdit }) {
   return h('button', { class: 'tile', onclick: () => (S.edit && onEdit ? onEdit() : onOpen()) },
-    iconEl(ic, name), h('div', { class: 'name' }, name), sub ? h('div', { class: 'sub' }, sub) : null,
-    S.edit && onEdit ? h('span', { class: 'badge' }, icon('edit')) : null);
+    S.edit && onEdit ? h('span', { class: 'badge' }, icon('edit')) : null,
+    iconEl(ic, name), h('div', { class: 'name' }, name), sub ? h('div', { class: 'sub' }, sub) : null);
 }
-const addTile = (label, onclick) => h('button', { class: 'tile add', onclick }, icon('plus'), h('div', { class: 'name' }, label));
+const addTile = (label, onclick) => h('button', { class: 'tile add', onclick }, h('span', { class: 'ico' }, icon('plus')), h('div', { class: 'name' }, label));
 
 let toastTimer;
 function toast(msg) {
@@ -427,30 +538,50 @@ function openUrl(u) { const url = normUrl(u); if (/^https?:/i.test(url)) window.
 
 /* ---------- icons: image upload & site logo ---------- */
 function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
+// картинка → квадратна іконка 180px: прозорий логотип кладемо на білий фон з полями, повний — на весь квадрат
 function imgToData(img) {
-  const N = 128, c = document.createElement('canvas'); c.width = c.height = N;
-  const x = c.getContext('2d'); const s = Math.min(N / img.naturalWidth, N / img.naturalHeight);
-  const w = img.naturalWidth * s, hh = img.naturalHeight * s; x.imageSmoothingQuality = 'high';
-  x.drawImage(img, (N - w) / 2, (N - hh) / 2, w, hh); return c.toDataURL('image/png');
+  const N = 180, c = document.createElement('canvas'); c.width = c.height = N;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high';
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  // чи прозорі кути?
+  const t = document.createElement('canvas'); t.width = iw; t.height = ih; const tx = t.getContext('2d', { willReadFrequently: true });
+  tx.drawImage(img, 0, 0);
+  let transparent = false;
+  try { for (const [px, py] of [[1, 1], [iw - 2, 1], [1, ih - 2], [iw - 2, ih - 2]]) if (tx.getImageData(px, py, 1, 1).data[3] < 200) transparent = true; } catch (e) {}
+  const square = Math.abs(iw - ih) / Math.max(iw, ih) < 0.08;
+  if (transparent || !square) {
+    x.fillStyle = '#fff'; x.fillRect(0, 0, N, N);
+    const pad = N * 0.16, s = Math.min((N - 2 * pad) / iw, (N - 2 * pad) / ih), w = iw * s, hh = ih * s;
+    x.drawImage(img, (N - w) / 2, (N - hh) / 2, w, hh);
+  } else x.drawImage(img, 0, 0, N, N);
+  const webp = c.toDataURL('image/webp', 0.9);
+  return webp.startsWith('data:image/webp') ? webp : c.toDataURL('image/png');
 }
 async function blobToIcon(blob) { const u = URL.createObjectURL(blob); try { const img = await loadImg(u); return { img, data: imgToData(img) }; } finally { URL.revokeObjectURL(u); } }
-async function fetchLogo(siteUrl) {
-  let d; try { d = new URL(normUrl(siteUrl)).hostname; } catch (e) { return null; }
-  if (!d) return null;
-  const srcs = [`https://www.google.com/s2/favicons?domain=${d}&sz=128`, `https://icons.duckduckgo.com/ip3/${d}.ico`, `https://${d}/apple-touch-icon.png`];
-  let best = null;
-  for (const s of srcs) {
+const KNOWN_DOMAINS = { 'монобанк': 'monobank.ua', 'моно': 'monobank.ua', 'приватбанк': 'privatbank.ua', 'приват': 'privatbank.ua', 'укрнет': 'ukr.net', 'гугл': 'google.com', 'ютуб': 'youtube.com', 'телеграм': 'telegram.org', 'вайбер': 'viber.com', 'інстаграм': 'instagram.com', 'фейсбук': 'facebook.com', 'дія': 'diia.gov.ua', 'нова пошта': 'novaposhta.ua', 'розетка': 'rozetka.com.ua', 'олх': 'olx.ua', 'gmail': 'gmail.com', 'google': 'google.com', 'apple': 'apple.com', 'icloud': 'icloud.com' };
+function guessDomain(siteUrl, name) {
+  try { if (siteUrl && siteUrl.trim()) return new URL(normUrl(siteUrl)).hostname.replace(/^www\./, ''); } catch (e) {}
+  const n = (name || '').trim().toLowerCase();
+  if (KNOWN_DOMAINS[n]) return KNOWN_DOMAINS[n];
+  if (/^[a-z0-9][a-z0-9 .-]*$/.test(n)) { const slug = n.replace(/\s+/g, ''); return slug.includes('.') ? slug : slug + '.com'; }
+  return null;
+}
+// кілька безкоштовних джерел одночасно, беремо найчіткіший логотип
+async function fetchLogo(siteUrl, name) {
+  const d = guessDomain(siteUrl, name); if (!d) return null;
+  const srcs = [`https://favicone.com/${d}?s=256`, `https://favicon.vemetric.com/${d}?size=256`, `https://icon.horse/icon/${d}`, `https://unavatar.io/${d}?fallback=false`, `https://${d}/apple-touch-icon.png`];
+  const one = async s => {
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 7000);
     try {
-      const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 5000);
-      const r = await fetch(s, { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal }); clearTimeout(tm);
-      if (!r.ok) continue;
-      const b = await r.blob(); if (b.size < 80) continue;
+      const r = await fetch(s, { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal });
+      if (!r.ok) return null;
+      const b = await r.blob(); if (b.size < 100 || !/^image\//.test(b.type || 'image/')) return null;
       const { img, data } = await blobToIcon(b);
-      if (img.naturalWidth >= 48) return data;
-      if (!best) best = data;
-    } catch (e) {}
-  }
-  return best;
+      return { w: img.naturalWidth, data };
+    } catch (e) { return null; } finally { clearTimeout(tm); }
+  };
+  const res = (await Promise.all(srcs.map(one))).filter(Boolean).sort((a, b) => b.w - a.w);
+  return res.length ? res[0].data : null;
 }
 
 /* ---------- lock screen ---------- */
@@ -503,7 +634,14 @@ function renderLock() {
   app.append(box);
   setTimeout(() => { const f = app.querySelector('[autofocus]'); if (f) f.focus(); }, 50);
 }
-function unlocked() { lastAct = Date.now(); S.path = []; S.edit = false; try { history.replaceState({ p: [] }, ''); } catch (e) {} render(); syncAfterUnlock(); }
+function unlocked() {
+  lastAct = Date.now(); S.path = []; S.edit = false;
+  try { history.replaceState({ p: [] }, ''); } catch (e) {}
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  const migrated = migrateIcons(S.vault);
+  render(); toTop();
+  syncAfterUnlock().then(() => { if (migrated && S.dek) save(); });
+}
 function lock() { syncOnLock(); S.dek = null; S.vault = null; S.edit = false; S.path = []; closeAll(); render(); }
 
 /* ---------- main render ---------- */
@@ -519,20 +657,24 @@ function render() {
   if (lvl === 4) S.edit = false;
 
   const title = lvl === 0 ? 'Лічильники' : lvl === 1 ? sp.name : lvl === 2 ? rb.name : sv.name;
-  const crumb = [lvl >= 2 && sp.name, lvl >= 3 && rb.name].filter(Boolean).join(' › ');
+  const backLabel = lvl === 1 ? 'Лічильники' : lvl === 2 ? sp.name : lvl === 3 ? rb.name : lvl === 4 ? (sv.accounts.length > 1 ? sv.name : rb.name) : '';
+  const crumb = lvl === 3 && sv.url ? sv.url.replace(/^https?:\/\//, '').replace(/\/$/, '') : '';
   const app = $('#app'); app.replaceChildren();
-  const top = h('div', { class: 'top' },
-    lvl ? h('button', { class: 'ib', title: 'Назад', onclick: back }, icon('back')) : null,
-    h('div', { class: 'titles' }, h('h1', null, title), crumb ? h('div', { class: 'crumb' }, crumb) : null),
-    Sync.cfg ? h('button', { class: 'ib cloud ' + Sync.status, id: 'cloudBtn', title: syncLabel(), onclick: openCloud }, icon('cloud')) : null,
-    h('button', { class: 'ib', title: 'Пошук (/)', onclick: openSearch }, icon('search')),
-    lvl < 4 ? (S.edit
-      ? h('button', { class: 'pill', onclick: () => { S.edit = false; render(); } }, 'Готово')
-      : h('button', { class: 'ib', title: 'Редагувати', onclick: () => { S.edit = true; render(); } }, icon('edit')))
-      : h('button', { class: 'ib', title: 'Редагувати акаунт', onclick: () => editAccount(sv, ac) }, icon('edit')),
-    h('button', { class: 'ib', title: 'Меню', onclick: openMenu }, icon('more')));
-  app.append(top);
-  if (S.edit) app.append(h('div', { class: 'hint' }, 'Натисни на плитку, щоб змінити назву, іконку чи порядок.'));
+  const nav = h('div', { class: 'nav' + (lvl === 4 ? ' always' : ''), id: 'nav' },
+    lvl ? h('button', { class: 'backbtn', title: 'Назад', onclick: back }, icon('back'), h('span', { class: 't' }, backLabel)) : null,
+    h('div', { class: 'navtitle' }, lvl === 4 ? (sv.accounts.length > 1 ? accLabel(sv, ac) : sv.name) : title),
+    h('div', { class: 'navright' },
+      Sync.cfg ? h('button', { class: 'ib cloud ' + (Sync.status === 'ok' && Sync.cfg.dirty ? 'dirty' : Sync.status), id: 'cloudBtn', title: syncLabel(), onclick: openCloud }, icon('cloud')) : null,
+      h('button', { class: 'ib', title: 'Пошук (/)', onclick: openSearch }, icon('search')),
+      lvl < 4 ? (S.edit
+        ? h('button', { class: 'pill', onclick: () => { S.edit = false; render(); } }, 'Готово')
+        : h('button', { class: 'ib', title: 'Редагувати', onclick: () => { S.edit = true; render(); } }, icon('edit')))
+        : h('button', { class: 'ib', title: 'Редагувати акаунт', onclick: () => editAccount(sv, ac) }, icon('edit')),
+      h('button', { class: 'ib', title: 'Меню', onclick: openMenu }, icon('more'))));
+  app.append(nav);
+  if (lvl < 4) app.append(h('div', { class: 'head' }, h('h1', { class: 'large' }, title), crumb ? h('div', { class: 'crumb' }, crumb) : null));
+  if (S.edit) app.append(h('div', { class: 'hint' }, 'Натисни на іконку, щоб змінити назву, значок чи порядок.'));
+  onScroll();
 
   if (lvl === 0) viewSpaces(app);
   else if (lvl === 1) viewRubrics(app, sp);
@@ -569,7 +711,7 @@ function viewServices(app, sp, rb) {
   if (!rb.services.length) app.append(h('div', { class: 'empty' }, 'Додай сервіс, наприклад «Google» чи «Монобанк».'));
 }
 function viewAccounts(app, sp, rb, sv) {
-  if (sv.url) app.append(h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: () => openUrl(sv.url) }, icon('open'), 'Відкрити сайт')));
+  if (sv.url) app.append(h('div', { class: 'actions', style: 'justify-content:flex-start;margin-top:-6px' }, h('button', { class: 'btn tinted small', onclick: () => openUrl(sv.url) }, icon('open'), 'Відкрити сайт')));
   const g = h('div', { class: 'grid' + (S.edit ? ' editing' : '') });
   for (const a of sv.accounts) g.append(tile({ ic: sv.icon, name: accLabel(sv, a), sub: accHint(a), onOpen: () => go([sp.id, rb.id, sv.id, a.id]) }));
   g.append(addTile('Акаунт', () => addAccount(sp, rb, sv)));
@@ -577,13 +719,15 @@ function viewAccounts(app, sp, rb, sv) {
   if (S.edit) app.append(h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: () => editNode('service', sv, sp, rb) }, icon('edit'), 'Змінити сервіс')));
 }
 function viewAccount(app, sp, rb, sv, ac) {
+  const host = sv.url ? sv.url.replace(/^https?:\/\//, '').replace(/\/$/, '') : '';
   app.append(h('div', { class: 'acc-head' }, iconEl(sv.icon, sv.name, 'lg'),
-    h('div', { class: 'grow' }, h('div', { class: 't' }, accLabel(sv, ac)), sv.url ? h('div', { class: 's' }, sv.url.replace(/^https?:\/\//, '').replace(/\/$/, '')) : null),
-    sv.url ? h('button', { class: 'btn', onclick: () => openUrl(sv.url) }, icon('open'), 'Сайт') : null));
+    h('div', { class: 't' }, sv.name),
+    sv.accounts.length > 1 || ac.label ? h('div', { class: 's2' }, accLabel(sv, ac)) : null,
+    sv.url ? h('div', { class: 'actions', style: 'margin:10px 0 0' }, h('button', { class: 'btn tinted small', onclick: () => openUrl(sv.url) }, icon('open'), host)) : null));
   if (!ac.fields.length) {
-    app.append(h('div', { class: 'empty' }, 'Тут ще немає даних.'), h('div', { class: 'actions', style: 'justify-content:center' }, h('button', { class: 'btn primary', onclick: () => editAccount(sv, ac) }, icon('plus'), 'Додати поля')));
+    app.append(h('div', { class: 'empty' }, 'Тут ще немає даних.'), h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: () => editAccount(sv, ac) }, icon('plus'), 'Додати поля')));
   } else {
-    app.append(h('div', { class: 'card' }, ac.fields.map(fieldRow)));
+    app.append(h('div', { class: 'group' }, ac.fields.map(fieldRow)));
   }
   app.append(h('div', { class: 'actions' },
     h('button', { class: 'btn ghost', onclick: () => addAccount(sp, rb, sv) }, icon('plus'), 'Ще один акаунт ' + sv.name)));
@@ -609,44 +753,62 @@ function fieldRow(f) {
 
 /* ---------- editors ---------- */
 function iconPicker(state, nameInp, urlInp) {
+  let color = (state.icon && state.icon.c) || '#007aff';
   const prev = h('span');
   const paint = () => prev.replaceChildren(iconEl(state.icon, nameInp.value || '?', 'lg'));
-  nameInp.addEventListener('input', () => { if (!state.icon) paint(); });
-  const grid = h('div', { class: 'emoji-grid' });
-  const paintGrid = () => {
-    grid.replaceChildren(...EMOJI.map(e => h('button', { class: state.icon && state.icon.t === 'emoji' && state.icon.v === e ? 'sel' : '', onclick: () => { state.icon = { t: 'emoji', v: e }; state.touched = true; paint(); paintGrid(); } }, e)));
+  nameInp.addEventListener('input', () => { if (!state.icon || state.icon.t === 'letter') paint(); });
+  const setIcon = ic => { state.icon = ic; state.touched = true; paint(); paintAll(); };
+  const colors = h('div', { class: 'colors' });
+  const glyphs = h('div', { class: 'glyphs', style: '--c:' + color });
+  const paintAll = () => {
+    glyphs.style.setProperty('--c', color);
+    colors.replaceChildren(...PALETTE.map(c => h('button', { class: c === color ? 'sel' : '', style: '--c:' + c, title: c, onclick: () => {
+      color = c; if (state.icon && state.icon.t === 'sym') setIcon(symIcon(state.icon.v, c)); else paintAll();
+    } })));
+    glyphs.replaceChildren(...Object.keys(GLYPHS).map(g => h('button', { class: state.icon && state.icon.t === 'sym' && state.icon.v === g ? 'sel' : '', title: g, html: SV(GLYPHS[g]), onclick: () => setIcon(symIcon(g, color)) })));
   };
+  const useBlob = async b => { try { setIcon({ t: 'img', v: (await blobToIcon(b)).data }); toast('Картинку додано'); } catch (e) { toast('Не вдалося відкрити картинку'); } };
   const file = h('input', { type: 'file', accept: 'image/*', class: 'hidden' });
-  file.onchange = async () => {
-    const f = file.files[0]; if (!f) return;
-    try { state.icon = { t: 'img', v: (await blobToIcon(f)).data }; state.touched = true; paint(); paintGrid(); } catch (e) { toast('Не вдалося відкрити картинку'); }
-    file.value = '';
+  file.onchange = async () => { const f = file.files[0]; if (f) await useBlob(f); file.value = ''; };
+  const pasteBtn = h('button', { class: 'chip' }, 'Вставити');
+  pasteBtn.onclick = async () => {
+    try {
+      const items = await navigator.clipboard.read();
+      for (const it of items) { const t = it.types.find(x => x.startsWith('image/')); if (t) { await useBlob(await it.getType(t)); return; } }
+      toast('У буфері немає картинки');
+    } catch (e) { toast('Скопіюй картинку й натисни Ctrl+V'); }
   };
-  const own = h('input', { class: 'inp', style: 'width:110px;height:40px;text-align:center', placeholder: 'Свій емодзі', maxlength: 8 });
-  own.addEventListener('input', () => { const v = own.value.trim(); if (v) { state.icon = { t: 'emoji', v: [...v].slice(0, 2).join('') }; state.touched = true; paint(); paintGrid(); } });
-  const logoBtn = urlInp ? h('button', { class: 'chip' }, 'Логотип з сайту') : null;
+  const root = h('div');
+  const onPaste = async e => {
+    if (!root.isConnected) { removeEventListener('paste', onPaste); return; }
+    const it = [...(e.clipboardData ? e.clipboardData.items : [])].find(x => x.type.startsWith('image/'));
+    if (it) { e.preventDefault(); await useBlob(it.getAsFile()); }
+  };
+  addEventListener('paste', onPaste);
+  const logoBtn = urlInp ? h('button', { class: 'chip' }, 'Логотип') : null;
   if (logoBtn) logoBtn.onclick = async () => {
-    if (!urlInp.value.trim()) { toast('Спершу впиши адресу сайту'); urlInp.focus(); return; }
-    logoBtn.textContent = 'Завантажую…'; logoBtn.disabled = true;
-    const d = await fetchLogo(urlInp.value);
-    logoBtn.textContent = 'Логотип з сайту'; logoBtn.disabled = false;
-    if (d) { state.icon = { t: 'img', v: d }; state.touched = true; paint(); paintGrid(); } else toast('Логотип не знайшовся. Обери картинку вручну.');
+    if (!guessDomain(urlInp.value, nameInp.value)) { toast('Впиши адресу сайту'); urlInp.focus(); return; }
+    logoBtn.textContent = 'Шукаю…'; logoBtn.disabled = true;
+    const d = await fetchLogo(urlInp.value, nameInp.value);
+    logoBtn.textContent = 'Логотип'; logoBtn.disabled = false;
+    if (d) setIcon({ t: 'img', v: d }); else toast('Логотип не знайшовся. Скопіюй картинку й натисни «Вставити».');
   };
-  paint(); paintGrid();
-  return h('div', null,
+  paint(); paintAll();
+  root.append(
     h('label', { class: 'lbl' }, 'Іконка'),
-    h('div', { class: 'icon-row' }, prev, h('div', { class: 'chips' }, logoBtn,
-      h('button', { class: 'chip', onclick: () => file.click() }, 'Своя картинка'),
-      h('button', { class: 'chip', onclick: () => { state.icon = null; state.touched = true; paint(); paintGrid(); } }, 'Буква'), own), file),
-    grid);
+    h('div', { class: 'pick-top' }, prev, h('div', { class: 'chips' }, logoBtn,
+      h('button', { class: 'chip', onclick: () => file.click() }, 'Фото'), pasteBtn,
+      h('button', { class: 'chip', onclick: () => setIcon(null) }, 'Буква')), file),
+    colors, glyphs);
+  return root;
 }
 
 function editNode(type, node, sp, rb) {
   const isNew = !node;
   const T = { space: ['Новий простір', 'Простір'], rubric: ['Нова рубрика', 'Рубрика'], service: ['Новий сервіс', 'Сервіс'] }[type];
-  const state = { icon: node ? node.icon : (type === 'service' ? null : { t: 'emoji', v: type === 'space' ? '⭐' : '🗂️' }), touched: false };
+  const state = { icon: node ? node.icon : (type === 'service' ? null : symIcon(type === 'space' ? 'star' : 'folder')), touched: false };
   const name = h('input', { class: 'inp', value: node ? node.name : '', placeholder: type === 'service' ? 'Наприклад: Монобанк' : type === 'rubric' ? 'Наприклад: Банки' : 'Наприклад: Робота', autofocus: true });
-  const url = type === 'service' ? h('input', { class: 'inp', value: node ? node.url || '' : '', placeholder: 'monobank.ua', inputmode: 'url', autocapitalize: 'off', spellcheck: 'false' }) : null;
+  const url = type === 'service' ? h('input', { class: 'inp', value: node ? node.url || '' : '', placeholder: 'Сайт (необов’язково): monobank.ua', inputmode: 'url', autocapitalize: 'off', spellcheck: 'false' }) : null;
   let moveSel = null;
   if (type === 'service' && !isNew) {
     moveSel = h('select', { class: 'inp' });
@@ -661,9 +823,9 @@ function editNode(type, node, sp, rb) {
   const doSave = async () => {
     const nm = name.value.trim(); if (!nm) { name.focus(); return; }
     let ic = state.icon;
-    if (type === 'service' && url.value.trim() && !state.touched && (isNew || (node.url || '') !== url.value.trim()) && (!ic || ic.t !== 'img')) {
+    if (type === 'service' && !state.touched && (!ic || ic.t !== 'img') && (isNew || (node.url || '') !== url.value.trim()) && guessDomain(url.value, nm)) {
       saveBtn.disabled = true; saveBtn.textContent = 'Шукаю логотип…';
-      const d = await fetchLogo(url.value); if (d) ic = { t: 'img', v: d };
+      const d = await fetchLogo(url.value, nm); if (d) ic = { t: 'img', v: d };
     }
     if (isNew) {
       const base = { id: uid(), name: nm, icon: ic, u: Date.now() }; stamp(parentOf());
@@ -781,7 +943,7 @@ function editAccount(sv, ac, isNew, onCreate) {
 /* ---------- search ---------- */
 function openSearch() {
   if (!S.dek || S.modals.length) return;
-  const inp = h('input', { class: 'inp', placeholder: 'Пошук: сервіс, пошта, логін…', autofocus: true, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', type: 'search' });
+  const inp = h('input', { placeholder: 'Пошук', autofocus: true, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', type: 'search' });
   const res = h('div', { class: 'sres' });
   let items = [], act = 0;
   const all = [];
@@ -807,7 +969,7 @@ function openSearch() {
     else if (e.key === 'ArrowDown') { e.preventDefault(); act = Math.min(act + 1, items.length - 1); hl(); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); act = Math.max(act - 1, 0); hl(); }
   });
-  openModal([h('div', { class: 'row' }, inp, h('button', { class: 'ib', onclick: closeModal }, icon('close'))), res], { top: true });
+  openModal([h('div', { class: 'sbar' }, h('label', { class: 'sfield' }, icon('search'), inp), h('button', { class: 'scancel', onclick: closeModal }, 'Скасувати')), res], { top: true });
 }
 
 /* ---------- menu / settings ---------- */
@@ -818,12 +980,12 @@ function openMenu() {
   openModal([
     h('h2', null, h('span', { class: 'sp' }, 'Меню'), h('button', { class: 'ib', onclick: closeModal }, icon('close'))),
     h('div', { class: 'mlist' },
-      h('button', { class: 'mitem', onclick: lock }, icon('lock'), h('span', { class: 'g' }, 'Заблокувати зараз')),
-      h('button', { class: 'mitem', onclick: () => { closeModal(); openCloud(); } }, icon('cloud'), h('span', { class: 'g' }, 'Хмара'), h('span', { class: 'mval' }, Sync.cfg ? syncLabel() : 'Не підключено')),
-      h('label', { class: 'mitem' }, icon('timer'), h('span', { class: 'g' }, 'Автоблокування'), sel),
-      h('button', { class: 'mitem', onclick: () => { closeModal(); exportBackup(); } }, icon('save'), h('span', { class: 'g' }, 'Зберегти копію у файл')),
-      h('button', { class: 'mitem', onclick: () => { closeModal(); restoreFromFile(); } }, icon('load'), h('span', { class: 'g' }, 'Відновити з файлу')),
-      h('button', { class: 'mitem', onclick: () => { closeModal(); changeCode(); } }, icon('key'), h('span', { class: 'g' }, 'Змінити код доступу'))),
+      h('button', { class: 'mitem', onclick: lock }, mi('lock', '#8e8e93'), h('span', { class: 'g' }, 'Заблокувати зараз')),
+      h('button', { class: 'mitem', onclick: () => { closeModal(); openCloud(); } }, mi('cloud', '#007aff'), h('span', { class: 'g' }, 'Хмара'), h('span', { class: 'mval' }, Sync.cfg ? syncLabel() : 'Не підключено')),
+      h('label', { class: 'mitem' }, mi('timer', '#ff9500'), h('span', { class: 'g' }, 'Автоблокування'), sel),
+      h('button', { class: 'mitem', onclick: () => { closeModal(); exportBackup(); } }, mi('save', '#34c759'), h('span', { class: 'g' }, 'Зберегти копію у файл')),
+      h('button', { class: 'mitem', onclick: () => { closeModal(); restoreFromFile(); } }, mi('load', '#30b0c7'), h('span', { class: 'g' }, 'Відновити з файлу')),
+      h('button', { class: 'mitem', onclick: () => { closeModal(); changeCode(); } }, mi('key', '#ffcc00'), h('span', { class: 'g' }, 'Змінити код доступу'))),
     h('p', { class: 'note' }, (Sync.cfg ? 'Дані синхронізуються з твоїм приватним сховищем GitHub у зашифрованому вигляді. Копія у файл — запасний варіант.' : 'Зараз дані тільки на цьому пристрої. Підключи хмару або регулярно зберігай копію у файл.') +
       (lb ? ' Остання копія: ' + new Date(lb).toLocaleDateString('uk-UA') + '.' : '')),
     h('p', { class: 'note' }, 'Версія ' + APP_VERSION + ' · Пошук: клавіша / або Ctrl+K'),
@@ -880,7 +1042,7 @@ function changeCode() {
     S.env.kdf = kdf; S.env.wrap = await wrapDEK(S.dek, kek); S.env.keyAt = Date.now(); await save();
     closeModal(); toast('Код змінено. Збережи нову копію у файл.');
   };
-  openModal([h('h2', null, 'Змінити код доступу'), h('div', { class: 'mlist' }, cur, n1, n2), err,
+  openModal([h('h2', null, h('span', { class: 'sp' }, 'Змінити код доступу')), h('div', { class: 'stack' }, cur, n1, n2), err,
     h('p', { class: 'note', style: 'margin-top:0' }, 'Старі копії у файлах відкриватимуться старим кодом.'),
     h('div', { class: 'foot' }, h('button', { class: 'btn', onclick: closeModal }, 'Скасувати'), btn)]);
 }
@@ -1143,15 +1305,18 @@ function openCloud() {
   }
   openModal([title,
     h('div', { class: 'mlist' },
-      h('div', { class: 'mitem' }, icon('cloud'), h('span', { class: 'g' }, Sync.cfg.owner + '/' + Sync.cfg.repo), h('span', { class: 'mval', id: 'cloudState' }, syncLabel())),
-      h('button', { class: 'mitem', onclick: () => syncNow() }, icon('gen'), h('span', { class: 'g' }, 'Синхронізувати зараз')),
-      h('button', { class: 'mitem', onclick: () => { closeModal(); Sync.token = null; openCloud(); } }, icon('key'), h('span', { class: 'g' }, 'Ввести новий токен')),
+      h('div', { class: 'mitem' }, mi('cloud', '#007aff'), h('span', { class: 'g' }, Sync.cfg.owner + '/' + Sync.cfg.repo), h('span', { class: 'mval', id: 'cloudState' }, syncLabel())),
+      h('button', { class: 'mitem', onclick: () => syncNow() }, mi('gen', '#34c759'), h('span', { class: 'g' }, 'Синхронізувати зараз')),
+      h('button', { class: 'mitem', onclick: () => { closeModal(); Sync.token = null; openCloud(); } }, mi('key', '#ffcc00'), h('span', { class: 'g' }, 'Ввести новий токен')),
       h('button', { class: 'mitem', onclick: async () => {
         if (!(await confirmBox('Відключити хмару на цьому пристрої? Дані в хмарі й тут залишаться, просто перестануть синхронізуватися.', 'Відключити'))) return;
         Sync.cfg = null; Sync.token = null; await saveSyncCfg(); closeAll(); render(); toast('Хмару відключено');
-      } }, icon('close'), h('span', { class: 'g' }, 'Відключити на цьому пристрої'))),
+      } }, mi('close', '#ff3b30'), h('span', { class: 'g' }, 'Відключити на цьому пристрої'))),
     h('p', { class: 'note' }, 'Зміни відправляються автоматично через кілька секунд. GitHub зберігає кожну попередню версію файлу, тож це ще й автоматичні резервні копії.')]);
 }
+
+function onScroll() { const n = document.getElementById('nav'); if (n) n.classList.toggle('scrolled', window.scrollY > 30); }
+addEventListener('scroll', onScroll, { passive: true });
 
 /* ---------- auto-lock & privacy ---------- */
 let lastAct = Date.now();
