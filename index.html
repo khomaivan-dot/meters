@@ -236,7 +236,7 @@ select.inp{appearance:none;-webkit-appearance:none}
 <div id="app"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.5.0';
+const APP_VERSION = '0.5.1';
 const KDF_ITER = 600000;
 
 /* ---------- helpers ---------- */
@@ -429,6 +429,10 @@ const Store = {
 const S = { env: null, dek: null, vault: null, path: [], edit: false, modals: [] };
 
 const FIELD_KINDS = { text: 'Текст', secret: 'Прихований', email: 'Пошта', phone: 'Телефон', link: 'Посилання', note: 'Нотатка', via: 'Вхід через' };
+// назва поля за замовчуванням для кожного типу; «стандартні» назви міняються разом із типом
+const KIND_NAME = { text: 'Логін', secret: 'Пароль', email: 'Пошта', phone: 'Телефон', link: 'Посилання', note: 'Нотатка', via: 'Вхід через' };
+const KIND_PH = { text: 'Значення', secret: 'Пароль', email: 'name@gmail.com', phone: '+380 …', link: 'https://…', note: 'Текст нотатки' };
+const AUTO_NAMES = new Set(['', 'поле', 'текст', 'прихований', ...Object.values(KIND_NAME).map(x => x.toLowerCase())]);
 const PRESETS = [
   ['Логін', 'text'], ['Пошта', 'email'], ['Пароль', 'secret'], ['Телефон', 'phone'], ['Резервна пошта', 'email'],
   ['Секретне слово', 'secret'], ['PIN', 'secret'], ['Посилання', 'link'], ['Нотатка', 'note'],
@@ -1038,13 +1042,18 @@ function editAccount(sv, ac, isNew, onCreate) {
       const nm = h('input', { class: 'inp nm', value: f.name, placeholder: 'Назва поля' });
       nm.oninput = () => (f.name = nm.value);
       const kind = h('select', { class: 'inp' }, Object.entries(FIELD_KINDS).map(([k, t]) => h('option', { value: k, selected: k === f.kind }, t)));
-      kind.onchange = async () => { f.kind = kind.value; if (f.kind === 'via') { if (!f.name || f.name === 'Логін') f.name = 'Вхід через'; if (!f.ref) { paint(); const id = await pickAccount(ac.id); if (id) f.ref = id; } } paint(); };
+      kind.onchange = async () => {
+        f.kind = kind.value;
+        if (AUTO_NAMES.has((f.name || '').trim().toLowerCase())) f.name = KIND_NAME[f.kind];
+        if (f.kind === 'via' && !f.ref) { paint(); const id = await pickAccount(ac.id); if (id) f.ref = id; }
+        paint();
+      };
       const multi = f.kind === 'note';
       const val = f.kind === 'via' ? (() => {
         const x = f.ref && findAccount(f.ref);
         return h('button', { class: 'inp viabtn', onclick: async () => { const id = await pickAccount(ac.id); if (id) { f.ref = id; paint(); } } },
           x ? [iconEl(x.a.icon || x.v.icon, x.v.name, 'xs'), h('span', null, x.v.name + (accHint(x.a) ? ' · ' + accHint(x.a) : ''))] : h('span', { style: 'color:var(--accent)' }, 'Вибрати акаунт…'));
-      })() : multi ? h('textarea', { class: 'inp', rows: 3, placeholder: 'Значення' }) : h('input', { class: 'inp', type: f.kind === 'secret' ? 'password' : 'text', placeholder: 'Значення', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', inputmode: f.kind === 'phone' ? 'tel' : f.kind === 'email' ? 'email' : f.kind === 'link' ? 'url' : null });
+      })() : multi ? h('textarea', { class: 'inp', rows: 3, placeholder: KIND_PH.note }) : h('input', { class: 'inp', type: f.kind === 'secret' ? 'password' : 'text', placeholder: KIND_PH[f.kind] || 'Значення', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', inputmode: f.kind === 'phone' ? 'tel' : f.kind === 'email' ? 'email' : f.kind === 'link' ? 'url' : null });
       if (f.kind !== 'via') { val.value = f.value || ''; val.oninput = () => (f.value = val.value); }
       const tools = [];
       if (f.kind === 'secret') {
